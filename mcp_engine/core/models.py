@@ -284,6 +284,7 @@ class ClientConfig(_StrictModel):
     notion_token: str | None = None
     notion_root_page_id: str | None = None
     rbac_default: Literal["allow", "deny"] = "deny"
+    tools_livres_do_viewer: tuple[str, ...] | None = None
     cors_origins: tuple[str, ...] = (
         "http://localhost:5173",
         "http://127.0.0.1:5173",

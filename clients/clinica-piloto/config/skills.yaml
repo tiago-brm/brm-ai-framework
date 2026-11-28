@@ -36,3 +36,5 @@ skills:
   autonomia: A1
 - usar: agenda.agenda_contratos_pendentes
   autonomia: A0
+- usar: agenda.agendar_paciente
+  autonomia: A0

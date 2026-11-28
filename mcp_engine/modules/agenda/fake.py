@@ -43,6 +43,7 @@ class FakeAgendaProvider:
         self.crps_escritos: list[dict[str, Any]] = []
         self.saldos: dict[str, dict[str, Any]] = {}
         self.recibos: dict[str, dict[str, Any]] = {}
+        self.agendamentos_criados: list[dict[str, Any]] = []
         self.confirmacoes: list[dict[str, Any]] = []
         self.corte_bonus: str | None = None
         self.aptos_bonus: set[str] = set()
@@ -162,6 +163,54 @@ class FakeAgendaProvider:
                 "ator": ator,
                 "resposta": resposta,
             }
+        )
+        return resposta
+
+    def criar_agendamento(
+        self,
+        *,
+        customer_id: str,
+        service_id: str,
+        staff_id: str,
+        inicio: datetime,
+        unidade_id: str | None,
+        nota: str | None,
+        chave: str,
+        ator: str,
+        trace_id: str | None,
+    ) -> dict[str, Any]:
+        self._checar()
+        anterior = next((a for a in self.agendamentos_criados if a["chave"] == chave), None)
+        if anterior is not None:
+            return {**anterior["resposta"], "duplicate": True}
+        if any(
+            a.staff_id == staff_id and a.inicio_utc == inicio and a.status != "CANCELLED"
+            for a in self.agendamentos.values()
+        ):
+            raise AgendaErro("Conflito de horário do profissional na Agenda.")
+        cliente = next((c for c in self.clientes if c.id == customer_id), None)
+        servico = next((s for s in self.servicos if s.id == service_id), None)
+        prof = next((p for p in self.profissionais if p.id == staff_id), None)
+        novo = Agendamento(
+            id=f"n{len(self.agendamentos_criados) + 1}",
+            customer_id=customer_id,
+            customer_name=cliente.nome if cliente else "",
+            customer_phone=None,
+            staff_id=staff_id,
+            staff_name=prof.nome if prof else None,
+            service_id=service_id,
+            service_name=servico.nome if servico else None,
+            preco_centavos=servico.preco_centavos if servico else None,
+            duracao_min=servico.duracao_min if servico else None,
+            inicio_utc=inicio,
+            status="PENDING_CONFIRMATION",
+            atualizado_em=datetime.now(inicio.tzinfo),
+            origem="integracao",
+        )
+        self.agendamentos[novo.id] = novo
+        resposta = {"id": novo.id, "status": novo.status, "duplicate": False}
+        self.agendamentos_criados.append(
+            {"chave": chave, "ator": ator, "unidade_id": unidade_id, "resposta": resposta}
         )
         return resposta
 

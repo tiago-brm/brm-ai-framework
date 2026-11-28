@@ -1,6 +1,13 @@
 client_id: clinica-piloto
 block_private_ip: true
 rbac_default: deny
+tools_livres_do_viewer:
+- agenda_sessoes
+- agendar_paciente
+- criar_acao
+- criar_lote_acoes
+- status_da_acao
+- tipos_de_acao
 vault_root: clients/clinica-piloto/vault
 domain_allowlist:
 - example.invalid

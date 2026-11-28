@@ -233,6 +233,43 @@ class SQLUserStore:
             session.commit()
         return missing
 
+    def restringir_viewer(self, tool_names: list[str], livres: tuple[str, ...]) -> list[str]:
+        """Deixa o viewer só com as tools da lista livre; o admin ganha linha onde não tinha.
+
+        Devolve as tools que passaram a ser negadas ao viewer."""
+        livres_set = set(livres)
+        negadas: list[str] = []
+        with Session(self._engine) as session:
+            conhecidas = set(session.scalars(select(ToolPermissionRow.tool_name)).all())
+            for name in sorted(set(tool_names) | conhecidas):
+                permitido = name in livres_set
+                viewer = session.scalar(
+                    select(ToolPermissionRow).where(
+                        ToolPermissionRow.role == Role.VIEWER.value,
+                        ToolPermissionRow.tool_name == name,
+                    )
+                )
+                if viewer is None:
+                    session.add(
+                        ToolPermissionRow(role=Role.VIEWER.value, tool_name=name, allowed=permitido)
+                    )
+                elif viewer.allowed != permitido:
+                    viewer.allowed = permitido
+                    if not permitido:
+                        negadas.append(name)
+                admin = session.scalar(
+                    select(ToolPermissionRow.id).where(
+                        ToolPermissionRow.role == Role.ADMIN.value,
+                        ToolPermissionRow.tool_name == name,
+                    )
+                )
+                if admin is None:
+                    session.add(
+                        ToolPermissionRow(role=Role.ADMIN.value, tool_name=name, allowed=True)
+                    )
+            session.commit()
+        return negadas
+
     def is_tool_allowed(self, role: Role, tool_name: str, default: str = "allow") -> bool:
         """Substitui a lookup em ROLE_TOOLS por uma consulta na tabela
         `tool_permissions`. Sem linha para (role, tool_name): se NENHUMA

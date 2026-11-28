@@ -3,6 +3,9 @@ skills:
   description: Lista as sessões da Agenda por período (somente leitura). Perfis sem permissão de
     gestão recebem só totais agregados, sem nomes de pacientes.
   parameters:
+    dia:
+      type: string
+      description: 'Um dia só (AAAA-MM-DD), por exemplo o dia de hoje ou de amanhã. Atalho para de e ate.'
     de:
       type: string
       description: 'Primeiro dia (AAAA-MM-DD), no fuso do estabelecimento. Padrão: hoje.'
@@ -115,3 +118,40 @@ skills:
   autonomia: A0
   examples:
   - Quem está apto ao bônus de indicação?
+- name: agendar_paciente
+  description: Agenda uma sessão na Agenda para um paciente já cadastrado, com um serviço e um
+    profissional existentes, em data e hora futuras. Informe os nomes completos como o usuário
+    digitou. Conflito de horário e regras da unidade são recusados pela Agenda.
+  parameters:
+    paciente:
+      type: string
+      description: Nome completo do paciente, como cadastrado na Agenda.
+      required: true
+    servico:
+      type: string
+      description: Nome do serviço (por exemplo Sessão individual).
+      required: true
+    profissional:
+      type: string
+      description: Nome do profissional.
+      required: true
+    data:
+      type: string
+      description: Dia da sessão (AAAA-MM-DD), futuro.
+      required: true
+    hora:
+      type: string
+      description: Hora de início (HH:MM), no fuso do estabelecimento.
+      required: true
+    unidade_id:
+      type: string
+      description: Identificador da unidade na Agenda, só se a Agenda exigir.
+    observacao:
+      type: string
+      description: Observação livre (até 500 caracteres).
+  executor:
+    type: native
+    handler: agenda.agendar_paciente
+  autonomia: A0
+  examples:
+  - Agende a Maria Silva com a Ana Souza amanhã às 14h

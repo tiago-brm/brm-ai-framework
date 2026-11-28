@@ -193,6 +193,20 @@ class AgendaCadastroProvider(Protocol):
         self, profissional_id: str, crp: str | None, *, ator: str, trace_id: str | None
     ) -> None: ...
 
+    def criar_agendamento(
+        self,
+        *,
+        customer_id: str,
+        service_id: str,
+        staff_id: str,
+        inicio: datetime,
+        unidade_id: str | None,
+        nota: str | None,
+        chave: str,
+        ator: str,
+        trace_id: str | None,
+    ) -> dict[str, Any]: ...
+
     def confirmar_pagamento(
         self, pagamento_id: str, *, ator: str, trace_id: str | None
     ) -> dict[str, Any]: ...
@@ -510,12 +524,15 @@ class HttpAgendaCadastroProvider(HttpAgendaProvider):
         corpo: dict[str, Any] | None = None,
         ator: str | None = None,
         trace_id: str | None = None,
+        chave_idempotencia: str | None = None,
     ) -> tuple[int, dict[str, Any]]:
         cabecalhos = {}
         if ator:
             cabecalhos["X-BRM-Actor"] = ator[:200]
         if trace_id:
             cabecalhos["X-BRM-Trace-Id"] = trace_id[:100]
+        if chave_idempotencia:
+            cabecalhos["Idempotency-Key"] = chave_idempotencia[:200]
         tentativas = self._tentativas if metodo == "GET" else 1
         falha: AgendaErro = AgendaIndisponivel("A Agenda está indisponível no momento.")
         for tentativa in range(tentativas):
@@ -704,6 +721,46 @@ class HttpAgendaCadastroProvider(HttpAgendaProvider):
             raise _recusa(codigo, resposta)
         return {**_conteudo(resposta), "duplicate": codigo == 200}
 
+    def criar_agendamento(
+        self,
+        *,
+        customer_id: str,
+        service_id: str,
+        staff_id: str,
+        inicio: datetime,
+        unidade_id: str | None,
+        nota: str | None,
+        chave: str,
+        ator: str,
+        trace_id: str | None,
+    ) -> dict[str, Any]:
+        corpo: dict[str, Any] = {
+            "customer_id": _id_cliente(customer_id),
+            "service_id": _id_cliente(service_id),
+            "staff_id": _id_cliente(staff_id),
+            "starts_at": inicio.isoformat(),
+        }
+        if unidade_id:
+            corpo["location_id"] = _id_cliente(unidade_id)
+        if nota:
+            corpo["notes"] = nota[:500]
+        codigo, resposta = self._chamar(
+            "POST",
+            "api/v1/clinic/appointments",
+            corpo=corpo,
+            ator=ator,
+            trace_id=trace_id or uuid.uuid4().hex,
+            chave_idempotencia=chave,
+        )
+        if codigo in (404, 405) and not resposta.get("code"):
+            raise AgendaRecursoIndisponivel(
+                "A Agenda ainda não oferece o agendamento por integração (rota de criação não"
+                " publicada)."
+            )
+        if codigo not in (200, 201):
+            raise _recusa(codigo, resposta)
+        return {**_conteudo(resposta), "duplicate": codigo == 200}
+
     def confirmar_pagamento(
         self, pagamento_id: str, *, ator: str, trace_id: str | None
     ) -> dict[str, Any]:
@@ -807,6 +864,8 @@ _RECUSAS = {
     "CUSTOMER_NOT_FOUND": "Paciente não encontrado na Agenda.",
     "PAYMENT_REF_CONFLICT": "Esta referência de pagamento já foi usada em outro pagamento"
     " (com valor diferente).",
+    "SERVICE_NOT_FOUND": "Serviço não encontrado na Agenda.",
+    "PAST_APPOINTMENT": "A Agenda recusou um horário no passado.",
     "PAYMENT_NOT_FOUND": "Pagamento não encontrado na Agenda.",
     "PAYMENT_NOT_PENDING": "Este pagamento não está aguardando conferência.",
     "APPOINTMENT_NOT_FOUND": "Agendamento não encontrado na Agenda.",

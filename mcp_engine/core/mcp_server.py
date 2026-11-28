@@ -1140,7 +1140,7 @@ class BRMEngine:
         self.auditar_evento(f"gestor_exigido:{o_que}", False, {})
         return self._negado(
             f"{o_que} é restrito ao administrador.",
-            proximo_passo="Peça ao administrador da clínica.",
+            proximo_passo="Peça ao administrador.",
         )
 
     def _carregar_operacao(self, operacao_id: str) -> Operacao | None:
@@ -2089,7 +2089,13 @@ def build_server(engine: BRMEngine) -> RBACFastMCP:
         )
 
     all_tools = [t.name for t in server._tool_manager.list_tools()]
-    if engine.rbac_default == "deny":
+    livres = engine._client_config.tools_livres_do_viewer
+    if engine.rbac_default == "deny" and livres is not None:
+        desconhecidas = sorted(set(livres) - set(all_tools))
+        if desconhecidas:
+            logger.warning("tools_livres_do_viewer com nomes desconhecidos: %s", desconhecidas)
+        engine.user_store.restringir_viewer(all_tools, livres)
+    elif engine.rbac_default == "deny":
         if engine.user_store.fresh_permissions:
             engine.user_store.seed_open_tools(all_tools)
         else:

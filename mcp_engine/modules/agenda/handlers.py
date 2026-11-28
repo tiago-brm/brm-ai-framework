@@ -57,6 +57,8 @@ def criar_handlers(
     fuso = FUSO_PADRAO
 
     def sessoes(ctx: HandlerContext, args: dict[str, Any]) -> dict[str, Any]:
+        if args.get("dia") and not args.get("de"):
+            args = {**args, "de": args["dia"], "ate": args["dia"]}
         dia = hoje()
         de, ate = _periodo(args, dia, dia, MAX_DIAS)
         profissional = args.get("profissional")

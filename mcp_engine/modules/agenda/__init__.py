@@ -10,6 +10,7 @@ from pathlib import Path
 
 from mcp_engine.core.executor import ExecucaoFalhou
 from mcp_engine.modules import BaseModule, ModuleError, ModuleHost
+from mcp_engine.modules.agenda.agendamento import handler_agendar_paciente
 from mcp_engine.modules.agenda.bonus import (
     tipo_consultar_bonus,
     tipo_definir_aptidao_bonus,
@@ -77,6 +78,9 @@ class AgendaModule(BaseModule):
             host.handlers.register(nome, handler)
         host.handlers.register(
             "contratos_pendentes", handler_contratos_pendentes(host, self.abrir_provider, hoje)
+        )
+        host.handlers.register(
+            "agendar_paciente", handler_agendar_paciente(host, self.abrir_provider)
         )
         host.registrar_provedor_fatos(
             "contrato", fatos_contrato(host, self.abrir_provider), FATOS_CONTRATO
