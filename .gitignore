@@ -349,3 +349,5 @@ clients/*/config/*.db
 secrets/
 backups/
 clients/*/vault/.silverbullet*
+
+clients/*/vault/portal/

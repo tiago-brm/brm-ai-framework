@@ -24,6 +24,20 @@ LIVRES = {
     "criar_lote_acoes",
     "status_da_acao",
     "tipos_de_acao",
+    "portal_listar_turmas",
+    "portal_listar_aulas",
+    "portal_listar_alunos",
+    "portal_salvar_turma",
+    "portal_salvar_aula",
+    "portal_salvar_aluno",
+    "portal_desativar_aluno",
+    "portal_remover_aluno",
+    "portal_remover_aula",
+    "portal_remover_turma",
+    "portal_link_aula",
+    "portal_link_turma",
+    "portal_link_primeiro_acesso",
+    "portal_sincronizar",
 }
 
 

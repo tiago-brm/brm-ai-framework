@@ -1,0 +1,93 @@
+skills:
+- name: portal_listar_turmas
+  description: Lista as turmas de pós-graduação cadastradas no portal.
+  parameters: {}
+  executor: {type: native, handler: portal.listar_turmas}
+  autonomia: A0
+- name: portal_listar_aulas
+  description: Lista as aulas gravadas de pós-graduação cadastradas no portal.
+  parameters: {}
+  executor: {type: native, handler: portal.listar_aulas}
+  autonomia: A0
+- name: portal_listar_alunos
+  description: Lista alunos de pós-graduação e seu status no portal.
+  parameters: {}
+  executor: {type: native, handler: portal.listar_alunos}
+  autonomia: A0
+- name: portal_salvar_turma
+  description: Cria ou atualiza uma turma de pós-graduação no portal.
+  parameters:
+    slug: {type: string, required: true}
+    nome: {type: string, required: true}
+    ativa: {type: boolean, required: true}
+  executor: {type: native, handler: portal.salvar_turma}
+  autonomia: A0
+- name: portal_salvar_aula
+  description: Cria ou atualiza uma aula gravada de pós-graduação no portal.
+  parameters:
+    slug: {type: string, required: true}
+    titulo: {type: string, required: true}
+    modulo: {type: string, required: true}
+    descricao: {type: string}
+    youtube_url: {type: string, required: true}
+    turmas: {type: array, required: true}
+    ordem: {type: integer, required: true}
+    publicada: {type: boolean, required: true}
+  executor: {type: native, handler: portal.salvar_aula}
+  autonomia: A0
+- name: portal_salvar_aluno
+  description: Cria ou atualiza um aluno de pós-graduação no portal, sem guardar senha.
+  parameters:
+    email: {type: string, required: true}
+    nome: {type: string, required: true}
+    turmas: {type: array, required: true}
+    ativo: {type: boolean, required: true}
+  executor: {type: native, handler: portal.salvar_aluno}
+  autonomia: A0
+- name: portal_desativar_aluno
+  description: Desativa o acesso de um aluno de pós-graduação, preservando seu registro no portal.
+  parameters:
+    email: {type: string, required: true}
+  executor: {type: native, handler: portal.desativar_aluno}
+  autonomia: A0
+- name: portal_remover_aluno
+  description: Remove um aluno do portal e arquiva sua nota no segundo cérebro.
+  parameters:
+    email: {type: string, required: true}
+  executor: {type: native, handler: portal.remover_aluno}
+  autonomia: A0
+- name: portal_remover_aula
+  description: Remove uma aula do portal e arquiva sua nota no segundo cérebro.
+  parameters:
+    slug: {type: string, required: true}
+  executor: {type: native, handler: portal.remover_aula}
+  autonomia: A0
+- name: portal_remover_turma
+  description: Remove uma turma vazia do portal e arquiva sua nota no segundo cérebro.
+  parameters:
+    slug: {type: string, required: true}
+  executor: {type: native, handler: portal.remover_turma}
+  autonomia: A0
+- name: portal_link_aula
+  description: Obtém o link direto de uma aula e uma mensagem pronta para a secretária enviar.
+  parameters:
+    slug: {type: string, required: true}
+  executor: {type: native, handler: portal.link_aula}
+  autonomia: A0
+- name: portal_link_turma
+  description: Obtém o link direto de uma turma e uma mensagem pronta para a secretária enviar.
+  parameters:
+    slug: {type: string, required: true}
+  executor: {type: native, handler: portal.link_turma}
+  autonomia: A0
+- name: portal_link_primeiro_acesso
+  description: Gera um link de primeiro acesso ou nova senha para um aluno; copie e envie manualmente.
+  parameters:
+    email: {type: string, required: true}
+  executor: {type: native, handler: portal.link_primeiro_acesso}
+  autonomia: A0
+- name: portal_sincronizar
+  description: Reenvia ao portal as turmas, aulas e alunos ativos no segundo cérebro, de forma idempotente.
+  parameters: {}
+  executor: {type: native, handler: portal.sincronizar}
+  autonomia: A0

@@ -6,6 +6,27 @@ vinculo_campo: responsavel
 identificador_campo: identificador
 write_denied_next_step: Peça a um administrador do cliente.
 policies:
+- id: portal-pos-graduacao-so-admin
+  when:
+    and:
+    - in:
+      - var: note.tipo
+      - - portal_turma
+        - portal_aula
+        - portal_aluno
+    - in:
+      - var: actor_role
+      - - admin
+        - super_admin
+  effect: allow
+- id: portal-pos-graduacao-negado-a-viewer
+  when:
+    in:
+    - var: note.tipo
+    - - portal_turma
+      - portal_aula
+      - portal_aluno
+  effect: deny
 - id: financeiro-confidencial-negado-a-nao-admin
   when:
     and:

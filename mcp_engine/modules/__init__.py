@@ -32,6 +32,7 @@ _KNOWN: dict[str, str] = {
     "agenda": "mcp_engine.modules.agenda",
     "datajud": "mcp_engine.modules.datajud",
     "financeiro": "mcp_engine.modules.financeiro",
+    "portal": "mcp_engine.modules.portal",
     "resend": "mcp_engine.modules.resend",
 }
 
@@ -138,6 +139,8 @@ class ModuleHost:
     modulos: Mapping[str, BaseModule] = field(default_factory=dict)
     leitor_operacoes: Callable[[], dict[str, Any]] | None = None
     leitor_documentos: Callable[..., list[dict[str, Any]]] | None = None
+    vault_root: Path | None = None
+    reindex_vault: Callable[[], int] | None = None
 
     def module_api(self, nome: str) -> Any:
         """API pública de outro módulo habilitado no mesmo cliente (nunca o banco dele)."""
@@ -400,6 +403,8 @@ def install_modules(
     extensoes: Any = None,
     leitor_operacoes: Callable[[], dict[str, Any]] | None = None,
     leitor_documentos: Callable[..., list[dict[str, Any]]] | None = None,
+    vault_root: Path | None = None,
+    reindex_vault: Callable[[], int] | None = None,
 ) -> dict[str, Callable[..., dict[str, Any]]]:
     tools: dict[str, Callable[..., dict[str, Any]]] = {}
     for name, module in modules.items():
@@ -415,6 +420,8 @@ def install_modules(
             modulos=modules,
             leitor_operacoes=leitor_operacoes,
             leitor_documentos=leitor_documentos,
+            vault_root=vault_root,
+            reindex_vault=reindex_vault,
         )
         if module.migrations:
             _migrate(host, module.migrations)

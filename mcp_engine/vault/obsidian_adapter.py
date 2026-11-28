@@ -115,10 +115,20 @@ class ObsidianVaultProvider:
     ) -> VaultNote:
         index = self._index(client_id)
         vault_root, _ = self._vault_root(client_id)
-        note_id = f"{_slugify(title)}.md"
+        metadata = dict(frontmatter or {})
+        requested_path = metadata.pop("_brm_path", None)
+        if requested_path is None:
+            note_id = f"{_slugify(title)}.md"
+        elif isinstance(requested_path, str):
+            candidate = Path(requested_path)
+            if candidate.is_absolute() or ".." in candidate.parts or candidate.suffix != ".md":
+                raise ValueError("caminho de nota inválido")
+            note_id = candidate.as_posix()
+        else:
+            raise ValueError("caminho de nota inválido")
         note_path = vault_root / note_id
 
-        serialized = serialize_note(title, content, frontmatter)
+        serialized = serialize_note(title, content, metadata)
 
         if note_path.exists():
             try:

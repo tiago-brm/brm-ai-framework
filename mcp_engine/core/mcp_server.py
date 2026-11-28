@@ -379,6 +379,8 @@ class BRMEngine:
             extensoes=self.extensoes,
             leitor_operacoes=self.operacoes.contagens,
             leitor_documentos=self.documentos.emitidos,
+            vault_root=self._vault_root(),
+            reindex_vault=self._module_reindex_vault,
         )
         self._iniciar_caderno(skip_config_integrity)
         self._validar_fatos_de_modulo()
@@ -426,6 +428,9 @@ class BRMEngine:
 
     def _module_add_note(self, title: str, content: str, frontmatter: dict[str, Any]) -> str | None:
         return self._vault_provider.add_note(self.client_id, title, content, frontmatter).note_id
+
+    def _module_reindex_vault(self) -> int:
+        return self._vault_provider.reindex(self.client_id)
 
     def _module_audit(self, action: str, allowed: bool) -> None:
         decision = AuditDecision.ALLOWED if allowed else AuditDecision.DENIED

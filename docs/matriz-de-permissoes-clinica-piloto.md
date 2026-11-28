@@ -93,3 +93,28 @@ administrador (`vault_access.yaml`).
 | Leitura de notas do vault | `clients/clinica-piloto/config/vault_access.yaml` |
 | Agendar paciente | `mcp_engine/modules/agenda/agendamento.py` |
 | Fábrica de leitura protegida | `mcp_engine/core/leituras.py` |
+
+## Portal de pós-graduação
+
+As skills `portal_*` estão liberadas diretamente para `viewer` (a conta do chat) e para
+gerentes (`admin`), sem Central de Ações nem PIN. As notas em `vault/portal/` ficam negadas
+no `vault_search` ao viewer; admin e super_admin podem lê-las.
+
+Para tornar `portal_remover_aluno` restrita à gerência, retire-a de
+`tools_livres_do_viewer` em `clients/clinica-piloto/config/client_config.yaml` e acrescente em
+`clients/clinica-piloto/config/rules.yaml`:
+
+```yaml
+- id: portal-remover-aluno-so-gerente
+  description: Remoção de aluno do portal é restrita à gerência.
+  condition:
+    and:
+    - ==: [{var: skill_name}, portal_remover_aluno]
+    - ==: [{var: actor_role}, viewer]
+  effect: deny
+  message: Remover aluno do portal é restrito ao gestor.
+  next_step: Peça ao gestor.
+```
+
+Após reiniciar o MCP, o viewer é negado. Um admin continua podendo executar diretamente e pela
+Central com `nucleo.executar_skill`, `skill: portal_remover_aluno` e os argumentos da remoção.

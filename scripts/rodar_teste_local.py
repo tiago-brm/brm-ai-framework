@@ -55,6 +55,16 @@ def agenda() -> None:
     print("Agenda real (segredos de ~/brm-teste/agenda.env)", file=sys.stderr)
 
 
+def portal() -> None:
+    arquivo = TESTE / "portal.env"
+    if not arquivo.is_file():
+        return
+    for linha in arquivo.read_text().splitlines():
+        nome, _, valor = linha.partition("=")
+        if nome.strip() in ("portal_admin_token", "portal_base_url") and valor.strip():
+            os.environ[f"BRM_SECRET_CLINICA_PILOTO_{nome.strip().upper()}"] = valor.strip()
+
+
 def agenda_falsa() -> None:
     from mcp_engine.modules.agenda import MODULE
     from mcp_engine.modules.agenda.fake import FakeAgendaProvider
@@ -142,6 +152,7 @@ def preparar() -> None:
 def api() -> None:
     ambiente()
     agenda()
+    portal()
     import uvicorn
 
     uvicorn.run("mcp_engine.core.http_app:app", host="127.0.0.1", port=8000)
@@ -151,6 +162,7 @@ def mcp(perfil: str) -> None:
     ambiente()
     os.environ["MCP_USER_EMAIL"] = PERFIS[perfil]
     agenda()
+    portal()
     from mcp_engine.core.mcp_server import main
 
     main()
