@@ -358,6 +358,7 @@ class TestIsencaoCobranca:
         fake.agendamentos = {aid: ag(aid, status="NO_SHOW", inicio=datetime.now(UTC))}
         gestora = Identidade(GESTOR_PERFIL.identity, GESTOR_PERFIL, "local", "token")
         engine.acoes.atributos.definir_pin("local", gestora.id, PIN, por=gestora.id)
+        fake.multas[aid] = 4.5
         token = como(GESTOR_PERFIL)
         try:
             pedido = engine.criar_acao(
@@ -371,6 +372,8 @@ class TestIsencaoCobranca:
         )
         saida = engine.acoes.confirmar(gestora, pedido["acao_id"], PIN)
         assert saida["status"] == "confirmada" and fake.isencoes[-1]["ator"] == gestora.id
+        resumo = saida["resultado"][0]["resumo"]
+        assert "Multa por atraso removida" in resumo and "4,50" in resumo
 
 
 class TestPagamentoNaAgenda:
@@ -710,6 +713,9 @@ class TestBaixaReciboEBonus:
         assert valores["recibo_numero"] == "2026-000001" and valores["recibo_valor"] == "R$ 200,00"
         assert valores["recibo_pagador_cpf"] == "***.***.***-25"
         assert valores["recibo_profissionais"] == "Ana Souza (CRP 06/123456)"
+        assert valores["recibo_forma"] == "dinheiro" and valores["recibo_extenso"] == "200 reais"
+        assert valores["recibo_data"] == "03/11/2026"
+        assert valores["recibo_registrado_por"] == fake.pagamentos[0]["ator"]
         saida = engine.acoes.confirmar(SEC, r["acao_id"], PIN)["resultado"][0]
         pdf = engine.documentos.store.ler_pdf(saida["documento_id"])
         assert pdf.startswith(b"%PDF")
@@ -756,7 +762,7 @@ class TestBaixaReciboEBonus:
             if req.url.path.endswith("/receipt"):
                 if "unmask" in req.url.params:
                     return httpx.Response(400, json={})
-                return httpx.Response(200, json={"data": {"receipt": {"number": "2026-000009"}}})
+                return httpx.Response(200, json={"data": {"number": "2026-000009"}})
             return httpx.Response(200, json={"data": {"status": "CONFIRMED", "receipt": {}}})
 
         provider = TestContratoDoProvider()._http(handler)
@@ -834,6 +840,14 @@ class TestBaixaReciboEBonus:
         assert dados["profissionais"][0]["referral_bonus_eligible"] is True
         saida = engine.acoes.confirmar(self.GESTOR, r["acao_id"], "7391")["resultado"][0]
         assert "profissionais" not in str(saida)
+
+    def test_http_bonus_le_a_lista_de_aptidao(self) -> None:
+        import httpx
+
+        linha = {"staff_id": "st1", "name": "Ana Souza", "referral_bonus_eligible": True}
+        corpo = {"data": {"threshold": 10, "professionals": [linha]}}
+        provider = TestContratoDoProvider()._http(lambda req: httpx.Response(200, json=corpo))
+        assert provider.aptidao_bonus_indicacao() == [linha]
 
     def test_http_bonus_envia_corte_e_aptidao(self) -> None:
         import json

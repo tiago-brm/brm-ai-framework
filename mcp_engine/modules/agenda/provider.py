@@ -835,10 +835,11 @@ class HttpAgendaCadastroProvider(HttpAgendaProvider):
         codigo, resposta = self._chamar("GET", "api/v1/clinic/staff/referral-bonus-eligibility")
         if codigo != 200:
             raise _recusa(codigo, resposta)
-        dados = resposta.get("data", resposta)
-        if isinstance(dados, dict):
-            dados = dados.get("staff", dados.get("items", []))
-        return [d for d in dados if isinstance(d, dict)] if isinstance(dados, list) else []
+        dados = resposta.get("data")
+        profissionais = dados.get("professionals") if isinstance(dados, dict) else None
+        if not isinstance(profissionais, list):
+            raise _invalida("professionals")
+        return [p for p in profissionais if isinstance(p, dict)]
 
     def definir_aptidao_bonus_indicacao(
         self, profissional_id: str, apto: bool, *, ator: str, trace_id: str | None
@@ -886,6 +887,7 @@ _RECUSAS = {
     "PAST_APPOINTMENT": "A Agenda recusou um horário no passado.",
     "PAYMENT_NOT_FOUND": "Pagamento não encontrado na Agenda.",
     "PAYMENT_NOT_PENDING": "Este pagamento não está aguardando conferência.",
+    "RECEIPT_NOT_AVAILABLE": "O recibo só sai depois que o pagamento for conferido.",
     "APPOINTMENT_NOT_FOUND": "Agendamento não encontrado na Agenda.",
     "NOT_WAIVABLE": "Só faltas e cancelamentos tardios podem ter a cobrança isentada.",
     "PAYOUT_LOCKED": "O repasse da sessão já foi aprovado ou pago e não pode ser alterado.",

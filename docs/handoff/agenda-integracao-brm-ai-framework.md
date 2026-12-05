@@ -127,7 +127,8 @@ Para o Agenda isso não muda nada.
   segundo cérebro (aprovado pelo gestor, com hash). Skill de leitura: `agenda_recibo_pagamento`.
 - **Bônus de indicação:** skill de leitura `agenda_bonus_indicacao` (gestor) e ações do gestor
   `agenda.definir_corte_bonus_indicacao` e `agenda.definir_aptidao_bonus_indicacao`.
-- **A confirmar com o Agenda:** os nomes exatos dos campos do `receipt` (o framework lê `number`,
-  `amount`, `amount_in_words`, `paid_at`, `method`, `payer.name`, `payer.cpf`, `professionals[].name`
-  e `.crp`, `items[].description`, `registered_by`) e do `GET /clinic/staff/referral-bonus-eligibility`
-  (`id`, `referral_bonus_eligible`, `patients_6m_count`). Ajustar em `recibo.py` se divergirem.
+- **Formatos (conferidos no código da Agenda):** o recibo vem como `data` com `number`,
+  `payment.{amount, amount_in_words, method, received_at_local}`, `payer.{name, document.value}`
+  (CPF mascarado), `professionals[].{name, crp}`, `coverage.items[].description` e
+  `registered_by.actor`. A aptidão (`GET /clinic/staff/referral-bonus-eligibility`) vem em
+  `data.professionals[]`, com `staff_id`, `referral_bonus_eligible` e `patients_6m_count`.

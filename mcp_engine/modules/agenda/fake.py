@@ -46,6 +46,7 @@ class FakeAgendaProvider:
         self.agendamentos_criados: list[dict[str, Any]] = []
         self.confirmacoes: list[dict[str, Any]] = []
         self.isencoes: list[dict[str, Any]] = []
+        self.multas: dict[str, float] = {}
         self.corte_bonus: str | None = None
         self.aptos_bonus: set[str] = set()
         self.bonus_escritos: list[dict[str, Any]] = []
@@ -152,7 +153,7 @@ class FakeAgendaProvider:
             "payment_id": pid,
             "status": "CONFIRMED" if bate else "PENDING_REVIEW",
             "duplicate": False,
-            "receipt": self._recibo(pid, centavos) if bate else None,
+            "receipt": self._recibo(pid, customer_id, centavos, metodo, ator) if bate else None,
         }
         self.pagamentos.append(
             {
@@ -215,18 +216,56 @@ class FakeAgendaProvider:
         )
         return resposta
 
-    def _recibo(self, pagamento_id: str, centavos: int) -> dict[str, Any]:
+    def _recibo(
+        self, pagamento_id: str, customer_id: str, centavos: int, metodo: str, ator: str
+    ) -> dict[str, Any]:
         numero = f"2026-{len(self.recibos) + 1:06d}"
+        valor = centavos / 100
         recibo = {
             "number": numero,
-            "amount": centavos / 100,
-            "amount_in_words": f"{centavos // 100} reais",
-            "paid_at": "2026-11-03T12:00:00-03:00",
-            "method": "CASH",
-            "payer": {"name": "Tiago Pereira Ramos", "cpf": "***.***.***-25"},
-            "professionals": [{"name": "Ana Souza", "crp": "CRP 06/123456"}],
-            "items": [{"description": "Sessão de psicoterapia"}],
-            "registered_by": "sec@cli.test",
+            "issued_at": "2026-11-03T15:00:00Z",
+            "payment": {
+                "id": pagamento_id,
+                "external_ref": None,
+                "method": metodo,
+                "amount": valor,
+                "amount_in_words": f"{centavos // 100} reais",
+                "received_at": "2026-11-03T15:00:00Z",
+                "received_at_local": "2026-11-03T12:00:00-03:00",
+                "timezone": "America/Sao_Paulo",
+            },
+            "issuer": {
+                "trade_name": "Clínica Exemplo",
+                "legal_name": None,
+                "document": None,
+                "document_type": None,
+                "phone": None,
+                "email": None,
+                "address": {},
+                "logo_url": None,
+                "unit": None,
+            },
+            "payer": {
+                "customer_id": customer_id,
+                "name": next(c.nome for c in self.clientes if c.id == customer_id),
+                "document": {"type": "CPF", "value": "***.***.***-25", "masked": True},
+                "financial_guardian": None,
+            },
+            "professionals": [{"staff_id": "st1", "name": "Ana Souza", "crp": "06/123456"}],
+            "coverage": {
+                "items": [
+                    {
+                        "invoice_id": "00000000-0000-4000-9000-000000000001",
+                        "competence": "2026-11",
+                        "description": "Sessão de psicoterapia",
+                        "session_date": "2026-11-03",
+                        "amount": valor,
+                    }
+                ],
+                "applied_total": valor,
+                "credit_amount": 0,
+            },
+            "registered_by": {"actor": ator, "trace_id": None},
         }
         self.recibos[pagamento_id] = recibo
         return recibo
@@ -242,9 +281,14 @@ class FakeAgendaProvider:
             raise AgendaErro("Pagamento não encontrado na Agenda.")
         if pagamento["resposta"]["status"] != "PENDING_REVIEW":
             raise AgendaErro("Este pagamento não está aguardando conferência.")
-        pagamento["resposta"].update(
-            status="CONFIRMED", receipt=self._recibo(pagamento_id, pagamento["centavos"])
+        recibo = self._recibo(
+            pagamento_id,
+            pagamento["customer_id"],
+            pagamento["centavos"],
+            pagamento["metodo"],
+            pagamento["ator"],
         )
+        pagamento["resposta"].update(status="CONFIRMED", receipt=recibo)
         self.confirmacoes.append({"pagamento_id": pagamento_id, "ator": ator})
         return dict(pagamento["resposta"])
 
@@ -269,6 +313,7 @@ class FakeAgendaProvider:
                 "waived_amount": 0,
                 "credit_amount": 0,
                 "late_fee_review_required": False,
+                "late_fee_waived": 0,
             }
         if agendamento.status not in {"NO_SHOW", "CANCELLED"}:
             raise AgendaErro("Só faltas e cancelamentos tardios podem ter a cobrança isentada.")
@@ -278,6 +323,7 @@ class FakeAgendaProvider:
             "waived_amount": (agendamento.preco_centavos or 0) / 100,
             "credit_amount": 0,
             "late_fee_review_required": False,
+            "late_fee_waived": self.multas.get(agendamento_id, 0),
         }
         self.isencoes.append(
             {
@@ -304,7 +350,16 @@ class FakeAgendaProvider:
     def aptidao_bonus_indicacao(self) -> list[dict[str, Any]]:
         self._checar()
         return [
-            {"id": p.id, "name": p.nome, "referral_bonus_eligible": p.id in self.aptos_bonus}
+            {
+                "staff_id": p.id,
+                "name": p.nome,
+                "available": True,
+                "hired_at": None,
+                "crp": p.crp,
+                "referral_bonus_eligible": p.id in self.aptos_bonus,
+                "patients_6m_count": 0,
+                "meets_patient_threshold": False,
+            }
             for p in self.profissionais
         ]
 

@@ -27,12 +27,6 @@ def referencia_pagamento(pagamento_id: str) -> str:
     return f"agenda:pagamento:{pagamento_id}"
 
 
-def _primeiro(corpo: Any, *chaves: str) -> Any:
-    if not isinstance(corpo, dict):
-        return None
-    return next((corpo[c] for c in chaves if corpo.get(c) not in (None, "")), None)
-
-
 def _centavos(valor: Any) -> int | None:
     try:
         return round(float(valor) * 100)
@@ -48,39 +42,32 @@ def _dia(valor: Any) -> str | None:
         return None
 
 
-def _lista(valor: Any, *chaves: str) -> list[str]:
-    itens = valor if isinstance(valor, list) else []
-    return [
-        str(_primeiro(i, *chaves) if isinstance(i, dict) else i)
-        for i in itens
-        if (_primeiro(i, *chaves) if isinstance(i, dict) else i)
-    ]
-
-
 def montar_fontes_recibo(recibo: dict[str, Any]) -> dict[str, Any]:
-    pagador = _primeiro(recibo, "payer", "pagador")
+    pagamento = recibo.get("payment") or {}
+    pagador = recibo.get("payer") or {}
+    documento = pagador.get("document") or {}
     profissionais = []
-    for p in recibo.get("professionals") or recibo.get("profissionais") or []:
-        nome = _primeiro(p, "name", "nome")
-        crp = _primeiro(p, "crp")
+    for p in recibo.get("professionals") or []:
+        nome, crp = p.get("name"), p.get("crp")
         if nome:
             profissionais.append(
                 f"{nome} (CRP {str(crp).removeprefix('CRP').strip()})" if crp else nome
             )
-    itens = _lista(recibo.get("items") or recibo.get("itens"), "description", "descricao", "name")
-    forma = _primeiro(recibo, "method", "forma")
+    itens = (recibo.get("coverage") or {}).get("items") or []
+    descricoes = [str(i["description"]) for i in itens if i.get("description")]
+    forma = pagamento.get("method")
     return {
         "recibo": {
-            "numero": _primeiro(recibo, "number", "receipt_number", "numero"),
-            "valor": _centavos(_primeiro(recibo, "amount", "valor")),
-            "extenso": _primeiro(recibo, "amount_in_words", "amount_words", "valor_por_extenso"),
-            "data": _dia(_primeiro(recibo, "paid_at", "received_at", "issued_at", "date")),
+            "numero": recibo.get("number"),
+            "valor": _centavos(pagamento.get("amount")),
+            "extenso": pagamento.get("amount_in_words"),
+            "data": _dia(pagamento.get("received_at_local")),
             "forma": ROTULOS.get(str(forma), forma),
-            "pagador_nome": _primeiro(pagador, "name", "nome"),
-            "pagador_cpf": _primeiro(pagador, "cpf", "cpf_masked"),
+            "pagador_nome": pagador.get("name"),
+            "pagador_cpf": documento.get("value") if documento.get("masked") is True else None,
             "profissionais": ", ".join(profissionais) or None,
-            "descricao": "; ".join(itens) or "atendimento clínico",
-            "registrado_por": _primeiro(recibo, "registered_by", "issued_by", "registrado_por"),
+            "descricao": "; ".join(descricoes) or "atendimento clínico",
+            "registrado_por": (recibo.get("registered_by") or {}).get("actor"),
         }
     }
 

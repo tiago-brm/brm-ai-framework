@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from mcp_engine.core.acoes import ContextoAcao, Previa, TipoAcao
 from mcp_engine.core.executor import ExecucaoFalhou
 from mcp_engine.modules import ModuleHost
+from mcp_engine.modules.agenda.pagamento import formatar_brl
 from mcp_engine.modules.agenda.provider import Agendamento
 from mcp_engine.modules.agenda.sincronizacao import _normalizar
 from mcp_engine.modules.agenda.tempo import FUSO_PADRAO, para_local, parse_dia
@@ -87,8 +88,12 @@ def tipo_isentar_cobranca(
             resposta = provider.isentar_cobranca(
                 agendamento.id, args["motivo"], ator=ctx.ator, trace_id=ctx.trace_id
             )
+        resumo = "Cobrança isenta na Agenda."
+        multa = float(resposta.get("late_fee_waived") or 0)
+        if multa > 0:
+            resumo += f" Multa por atraso removida: {formatar_brl(round(multa * 100))}."
         return {
-            "resumo": "Cobrança isenta na Agenda.",
+            "resumo": resumo,
             "agendamento_id": agendamento.id,
             **resposta,
         }

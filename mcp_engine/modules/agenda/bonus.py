@@ -116,7 +116,7 @@ def tipo_definir_aptidao_bonus(
                 (
                     s
                     for s in provider.aptidao_bonus_indicacao()
-                    if str(s.get("id") or s.get("staff_id")) == profissional.id
+                    if str(s.get("staff_id")) == profissional.id
                 ),
                 {},
             )
