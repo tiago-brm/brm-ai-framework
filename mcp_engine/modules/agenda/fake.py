@@ -45,6 +45,7 @@ class FakeAgendaProvider:
         self.recibos: dict[str, dict[str, Any]] = {}
         self.agendamentos_criados: list[dict[str, Any]] = []
         self.confirmacoes: list[dict[str, Any]] = []
+        self.isencoes: list[dict[str, Any]] = []
         self.corte_bonus: str | None = None
         self.aptos_bonus: set[str] = set()
         self.bonus_escritos: list[dict[str, Any]] = []
@@ -252,6 +253,42 @@ class FakeAgendaProvider:
     ) -> dict[str, Any] | None:
         self._checar()
         return self.recibos.get(pagamento_id)
+
+    def isentar_cobranca(
+        self, agendamento_id: str, motivo: str, *, ator: str, trace_id: str | None
+    ) -> dict[str, Any]:
+        self._checar()
+        agendamento = self.agendamentos.get(agendamento_id)
+        if agendamento is None:
+            raise AgendaErro("Agendamento não encontrado na Agenda.")
+        anterior = next((i for i in self.isencoes if i["agendamento_id"] == agendamento_id), None)
+        if anterior is not None:
+            return {
+                "success": True,
+                "status": "ALREADY_WAIVED",
+                "waived_amount": 0,
+                "credit_amount": 0,
+                "late_fee_review_required": False,
+            }
+        if agendamento.status not in {"NO_SHOW", "CANCELLED"}:
+            raise AgendaErro("Só faltas e cancelamentos tardios podem ter a cobrança isentada.")
+        resposta = {
+            "success": True,
+            "status": "WAIVED",
+            "waived_amount": (agendamento.preco_centavos or 0) / 100,
+            "credit_amount": 0,
+            "late_fee_review_required": False,
+        }
+        self.isencoes.append(
+            {
+                "agendamento_id": agendamento_id,
+                "motivo": motivo,
+                "ator": ator,
+                "trace_id": trace_id,
+                "resposta": resposta,
+            }
+        )
+        return resposta
 
     def politica_bonus_indicacao(self) -> dict[str, Any]:
         self._checar()

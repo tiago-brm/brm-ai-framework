@@ -352,6 +352,27 @@ class TestStatusDaSessao:
             provider.atualizar_status(aid, "COMPLETED", motivo=None, ator="a", trace_id=None)
 
 
+class TestIsencaoCobranca:
+    def test_admin_mostra_previa_e_chama_agenda(self, engine, fake) -> None:
+        aid = "22222222-2222-4222-8222-222222222222"
+        fake.agendamentos = {aid: ag(aid, status="NO_SHOW", inicio=datetime.now(UTC))}
+        gestora = Identidade(GESTOR_PERFIL.identity, GESTOR_PERFIL, "local", "token")
+        engine.acoes.atributos.definir_pin("local", gestora.id, PIN, por=gestora.id)
+        token = como(GESTOR_PERFIL)
+        try:
+            pedido = engine.criar_acao(
+                "agenda.isentar_cobranca", {"agendamento_id": aid, "motivo": "Falta abonada"}
+            )
+        finally:
+            current_user_var.reset(token)
+        previa = engine.acoes.abrir(gestora, pedido["acao_id"])["itens"][0]
+        assert (
+            previa["dados"]["paciente"] == "Maria Silva" and "crédito" in previa["dados"]["aviso"]
+        )
+        saida = engine.acoes.confirmar(gestora, pedido["acao_id"], PIN)
+        assert saida["status"] == "confirmada" and fake.isencoes[-1]["ator"] == gestora.id
+
+
 class TestPagamentoNaAgenda:
     TIPO = "agenda.registrar_pagamento"
 

@@ -24,6 +24,7 @@ from mcp_engine.modules.agenda.contrato import (
 )
 from mcp_engine.modules.agenda.crp import tipo_definir_crp
 from mcp_engine.modules.agenda.handlers import criar_handlers
+from mcp_engine.modules.agenda.isencao import tipo_isentar_cobranca
 from mcp_engine.modules.agenda.pagamento import tipo_confirmar_pagamento, tipo_registrar_pagamento
 from mcp_engine.modules.agenda.provider import (
     AgendaConfigInvalida,
@@ -89,6 +90,7 @@ class AgendaModule(BaseModule):
         host.registrar_tipo_acao(tipo_atualizar_status(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_registrar_pagamento(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_confirmar_pagamento(host, self.abrir_provider))
+        host.registrar_tipo_acao(tipo_isentar_cobranca(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_emitir_recibo(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_definir_crp(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_consultar_bonus(host, self.abrir_provider))

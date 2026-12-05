@@ -215,6 +215,10 @@ class AgendaCadastroProvider(Protocol):
         self, pagamento_id: str, *, ator: str, trace_id: str | None
     ) -> dict[str, Any] | None: ...
 
+    def isentar_cobranca(
+        self, agendamento_id: str, motivo: str, *, ator: str, trace_id: str | None
+    ) -> dict[str, Any]: ...
+
     def politica_bonus_indicacao(self) -> dict[str, Any]: ...
 
     def definir_corte_bonus_indicacao(
@@ -792,6 +796,20 @@ class HttpAgendaCadastroProvider(HttpAgendaProvider):
         recibo = dados.get("receipt", dados)
         return recibo if isinstance(recibo, dict) else None
 
+    def isentar_cobranca(
+        self, agendamento_id: str, motivo: str, *, ator: str, trace_id: str | None
+    ) -> dict[str, Any]:
+        codigo, resposta = self._chamar(
+            "POST",
+            f"api/v1/clinic/appointments/{_id_cliente(agendamento_id)}/waive-fee",
+            corpo={"reason": motivo},
+            ator=ator,
+            trace_id=trace_id or uuid.uuid4().hex,
+        )
+        if codigo != 200:
+            raise _recusa(codigo, resposta)
+        return _conteudo(resposta)
+
     def politica_bonus_indicacao(self) -> dict[str, Any]:
         codigo, resposta = self._chamar("GET", "api/v1/clinic/commission-policy")
         if codigo != 200:
@@ -869,6 +887,9 @@ _RECUSAS = {
     "PAYMENT_NOT_FOUND": "Pagamento não encontrado na Agenda.",
     "PAYMENT_NOT_PENDING": "Este pagamento não está aguardando conferência.",
     "APPOINTMENT_NOT_FOUND": "Agendamento não encontrado na Agenda.",
+    "NOT_WAIVABLE": "Só faltas e cancelamentos tardios podem ter a cobrança isentada.",
+    "PAYOUT_LOCKED": "O repasse da sessão já foi aprovado ou pago e não pode ser alterado.",
+    "INVALID_WAIVER_REASON": "Informe um motivo de isenção com ao menos 5 caracteres.",
     "SPLIT_RULE_MISSING": "A Agenda não tem regra de repasse para esse profissional.",
     "PRICE_UNRESOLVED": "A Agenda não conseguiu definir o preço dessa sessão.",
     "STAFF_NOT_IN_LOCATION": "O profissional não atende na unidade dessa sessão.",

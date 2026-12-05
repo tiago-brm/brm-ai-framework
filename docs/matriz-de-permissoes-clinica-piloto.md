@@ -36,6 +36,7 @@ duras e a liberação do gestor quando a skill exige) ou por ações específica
 | `agenda.registrar_pagamento` | Qualquer perfil | Baixa na hora se o valor bate com o saldo; senão fica aguardando a gerência. |
 | `agenda.emitir_recibo_pagamento` | Qualquer perfil | PDF do recibo a partir do modelo aprovado. CPF mascarado. |
 | `agenda.confirmar_pagamento` | **Só admin** | Dá baixa em pagamento que aguardava conferência. |
+| `agenda.isentar_cobranca` | **Só admin** | Só falta ou cancelamento tardio, com motivo; pagamento já feito vira crédito e não gera repasse. |
 | `agenda.definir_crp_profissional` | **Só admin** | Grava o CRP no cadastro do profissional. |
 | `agenda.definir_corte_bonus_indicacao` | **Só admin** | Data de corte do bônus de indicação. |
 | `agenda.definir_aptidao_bonus_indicacao` | **Só admin** | Aptidão de cada profissional ao bônus. |
