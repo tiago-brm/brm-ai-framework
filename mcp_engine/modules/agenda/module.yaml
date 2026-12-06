@@ -11,6 +11,7 @@ skills:
 - agenda_contratos_pendentes
 - agenda_recibo_pagamento
 - agenda_bonus_indicacao
+- agenda_simular_exclusao_homologacao
 - agendar_paciente
 segredos_requeridos: [agenda_api_key, agenda_base_url]
 dominios_requeridos: [agenda.brmsolutions.com.br, worker-agenda.brmsolutions.com.br]

@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import date
 from typing import Any
+from uuid import UUID
 
 from mcp_engine.core.executor import ExecucaoFalhou, Handler, HandlerContext
 from mcp_engine.modules import ModuleHost
@@ -204,9 +205,31 @@ def criar_handlers(
             ),
         }
 
+    def simular_exclusao_homologacao(ctx: HandlerContext, args: dict[str, Any]) -> dict[str, Any]:
+        if ctx.role not in GESTORES:
+            raise ExecucaoFalhou("A simulação de exclusão é restrita a administradores.")
+        bruto = args.get("customer_ids")
+        if bruto is not None and (not isinstance(bruto, list) or len(bruto) > 500):
+            raise ExecucaoFalhou("Informe no máximo 500 IDs de pacientes.")
+        try:
+            customer_ids = [str(UUID(str(customer_id))) for customer_id in bruto] if bruto else None
+        except ValueError:
+            raise ExecucaoFalhou("Identificador de paciente inválido.") from None
+        incluir = args.get("incluir_tabelas_por_telefone", False)
+        if not isinstance(incluir, bool):
+            raise ExecucaoFalhou("incluir_tabelas_por_telefone deve ser verdadeiro ou falso.")
+        with abrir_provider(host) as provider:
+            return provider.simular_exclusao_homologacao(
+                customer_ids=customer_ids,
+                incluir_tabelas_por_telefone=incluir,
+                ator=ctx.actor,
+                trace_id=ctx.trace_id,
+            )
+
     return {
         "recibo_pagamento": recibo_pagamento,
         "bonus_indicacao": bonus_indicacao,
+        "simular_exclusao_homologacao": simular_exclusao_homologacao,
         "sessoes": sessoes,
         "clientes": clientes,
         "servicos": servicos,

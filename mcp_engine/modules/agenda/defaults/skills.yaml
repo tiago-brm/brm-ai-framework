@@ -9,3 +9,5 @@ skills:
   autonomia: A0
 - usar: agenda.sincronizar_agenda
   autonomia: A1
+- usar: agenda.agenda_simular_exclusao_homologacao
+  autonomia: A0

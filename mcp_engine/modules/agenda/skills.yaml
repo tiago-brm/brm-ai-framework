@@ -118,6 +118,22 @@ skills:
   autonomia: A0
   examples:
   - Quem está apto ao bônus de indicação?
+- name: agenda_simular_exclusao_homologacao
+  description: Simula a exclusão dos dados de homologação da Agenda, com contagens por tabela.
+    Somente para administradores.
+  parameters:
+    customer_ids:
+      type: array
+      description: IDs opcionais dos pacientes de teste; sem eles, simula todos os marcados.
+    incluir_tabelas_por_telefone:
+      type: boolean
+      description: Inclui as tabelas opcionais vinculadas por telefone.
+  executor:
+    type: native
+    handler: agenda.simular_exclusao_homologacao
+  autonomia: A0
+  examples:
+  - Simule a exclusão dos dados de homologação.
 - name: agendar_paciente
   description: Agenda uma sessão na Agenda para um paciente já cadastrado, com um serviço e um
     profissional existentes, em data e hora futuras. Informe os nomes completos como o usuário

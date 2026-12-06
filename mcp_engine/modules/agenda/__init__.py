@@ -26,6 +26,7 @@ from mcp_engine.modules.agenda.contrato import (
 )
 from mcp_engine.modules.agenda.crp import tipo_definir_crp
 from mcp_engine.modules.agenda.handlers import criar_handlers
+from mcp_engine.modules.agenda.homologacao import tipo_excluir_homologacao
 from mcp_engine.modules.agenda.isencao import tipo_isentar_cobranca
 from mcp_engine.modules.agenda.pagamento import tipo_confirmar_pagamento, tipo_registrar_pagamento
 from mcp_engine.modules.agenda.provider import (
@@ -63,6 +64,13 @@ class AgendaModule(BaseModule):
             ),
             ConexaoEditavel(
                 "agenda_api_key", "Chave da Agenda", "secret", "admin", "Chave de integração.",
+            ),
+            ConexaoEditavel(
+                "agenda_purge_signing_key",
+                "Chave de assinatura da exclusão de homologação",
+                "secret",
+                "super_admin",
+                "A chave pública correspondente é cadastrada na página Homologação da Agenda.",
             ),
             ConexaoEditavel(
                 "avisos_email_destinatarios", "E-mails para avisos", "email_list", "admin",
@@ -119,6 +127,7 @@ class AgendaModule(BaseModule):
         host.registrar_tipo_acao(tipo_consultar_bonus(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_definir_corte_bonus(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_definir_aptidao_bonus(host, self.abrir_provider))
+        host.registrar_tipo_acao(tipo_excluir_homologacao(host, self.abrir_provider))
         host.module_api("financeiro").ao_faltar_paciente(lambda: executar_sincronizacao(host))
 
 

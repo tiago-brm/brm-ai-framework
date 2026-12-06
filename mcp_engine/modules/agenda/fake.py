@@ -54,6 +54,9 @@ class FakeAgendaProvider:
         self.corte_bonus: str | None = None
         self.aptos_bonus: set[str] = set()
         self.bonus_escritos: list[dict[str, Any]] = []
+        self.plano_exclusao_homologacao: dict[str, Any] = {}
+        self.simulacoes_exclusao_homologacao: list[dict[str, Any]] = []
+        self.execucoes_exclusao_homologacao: list[dict[str, Any]] = []
 
     def semear(self, *agendamentos: Agendamento) -> None:
         for a in agendamentos:
@@ -436,6 +439,34 @@ class FakeAgendaProvider:
     def saldo_cliente(self, customer_id: str) -> dict[str, Any] | None:
         self._checar()
         return self.saldos.get(customer_id)
+
+    def simular_exclusao_homologacao(
+        self,
+        *,
+        customer_ids: list[str] | None,
+        incluir_tabelas_por_telefone: bool,
+        ator: str,
+        trace_id: str | None,
+    ) -> dict[str, Any]:
+        self._checar()
+        self.simulacoes_exclusao_homologacao.append(
+            {
+                "customer_ids": customer_ids,
+                "incluir_tabelas_por_telefone": incluir_tabelas_por_telefone,
+                "ator": ator,
+                "trace_id": trace_id,
+            }
+        )
+        return dict(self.plano_exclusao_homologacao)
+
+    def excluir_homologacao(
+        self, plan_id: str, token: str, *, ator: str, trace_id: str | None
+    ) -> dict[str, Any]:
+        self._checar()
+        self.execucoes_exclusao_homologacao.append(
+            {"plan_id": plan_id, "token": token, "ator": ator, "trace_id": trace_id}
+        )
+        return {"plan_id": plan_id, "counts": self.plano_exclusao_homologacao.get("counts", {})}
 
     def atualizar_status(
         self,

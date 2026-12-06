@@ -241,6 +241,19 @@ class AgendaCadastroProvider(Protocol):
         self, profissional_id: str, apto: bool, *, ator: str, trace_id: str | None
     ) -> None: ...
 
+    def simular_exclusao_homologacao(
+        self,
+        *,
+        customer_ids: list[str] | None,
+        incluir_tabelas_por_telefone: bool,
+        ator: str,
+        trace_id: str | None,
+    ) -> dict[str, Any]: ...
+
+    def excluir_homologacao(
+        self, plan_id: str, token: str, *, ator: str, trace_id: str | None
+    ) -> dict[str, Any]: ...
+
 
 class AgendaProvider(Protocol):
     def listar_agendamentos(
@@ -557,8 +570,9 @@ class HttpAgendaCadastroProvider(HttpAgendaProvider):
         ator: str | None = None,
         trace_id: str | None = None,
         chave_idempotencia: str | None = None,
+        cabecalhos_extras: dict[str, str] | None = None,
     ) -> tuple[int, dict[str, Any]]:
-        cabecalhos = {}
+        cabecalhos = dict(cabecalhos_extras or {})
         if ator:
             cabecalhos["X-BRM-Actor"] = ator[:200]
         if trace_id:
@@ -901,6 +915,43 @@ class HttpAgendaCadastroProvider(HttpAgendaProvider):
         )
         dados = resposta.get("data")
         return dados if codigo == 200 and isinstance(dados, dict) else None
+
+    def simular_exclusao_homologacao(
+        self,
+        *,
+        customer_ids: list[str] | None,
+        incluir_tabelas_por_telefone: bool,
+        ator: str,
+        trace_id: str | None,
+    ) -> dict[str, Any]:
+        corpo: dict[str, Any] = {"include_phone_tables": incluir_tabelas_por_telefone}
+        if customer_ids is not None:
+            corpo["customer_ids"] = [_id_cliente(customer_id) for customer_id in customer_ids]
+        codigo, resposta = self._chamar(
+            "POST",
+            "api/v1/clinic/homologation/purge-plan",
+            corpo=corpo,
+            ator=ator,
+            trace_id=trace_id or uuid.uuid4().hex,
+        )
+        if codigo != 200:
+            raise _recusa(codigo, resposta)
+        return _conteudo(resposta)
+
+    def excluir_homologacao(
+        self, plan_id: str, token: str, *, ator: str, trace_id: str | None
+    ) -> dict[str, Any]:
+        codigo, resposta = self._chamar(
+            "POST",
+            "api/v1/clinic/homologation/purge",
+            corpo={"plan_id": _id_cliente(plan_id)},
+            ator=ator,
+            trace_id=trace_id or uuid.uuid4().hex,
+            cabecalhos_extras={"X-BRM-Purge-Authorization": token},
+        )
+        if codigo != 200:
+            raise _recusa(codigo, resposta)
+        return _conteudo(resposta)
 
 
 _RECUSAS = {
