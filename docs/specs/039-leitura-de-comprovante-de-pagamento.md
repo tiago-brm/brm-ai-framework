@@ -1,0 +1,55 @@
+# 039: Leitura de comprovante de pagamento
+
+Status: em implementação (2026-12-05).
+
+## Objetivo
+
+A secretária lança um pagamento a partir do comprovante que o paciente envia (Pix, cartão de débito ou de crédito). A IA lê o arquivo, a secretária confere e confirma com o PIN, a Agenda registra e dá baixa. O recibo emitido pela clínica (spec 035) é outra funcionalidade e continua como está.
+
+## Decisões do dono
+
+- O anexo é feito na página da Central, não no chat.
+- A própria secretária faz o lançamento. O gerente não confere antes: é apenas avisado.
+- Vale também para o pagamento lançado pelo chat (`agenda.registrar_pagamento`).
+
+## Fluxo
+
+1. No chat: pedir para lançar um comprovante (paciente opcional). O chat devolve o link da Central.
+2. Na Central: anexar JPG, PNG ou PDF (até 8 MB, tipo conferido pelo conteúdo).
+3. O servidor extrai: valor, data e hora, forma, pagador, favorecido (nome e documento ou chave), código da transação, situação (efetivado ou agendado).
+4. A secretária confere, informa o paciente e confirma com o PIN. Pode corrigir valor e data; a correção é marcada no aviso ao gerente.
+5. Registro em `POST /api/v1/clinic/payments`. A Agenda confirma na hora (origem `MANUAL`); excedente vira crédito.
+
+## Travas
+
+- Arquivo não legível, sem valor ou sem data: recusado.
+- Data futura ou transação apenas agendada: recusado.
+- Favorecido fora da lista aprovada da clínica: recusado. Sem lista configurada: recusado.
+- Duplicidade: mesmo arquivo (sha256) ou mesmo código de transação já lançados. O código também compõe a `external_ref`.
+- O texto dentro da imagem é dado, nunca instrução. A leitura não tem ferramentas e a saída é um esquema fixo, validado em código.
+
+## Extrator
+
+Interface única, com duas implementações:
+
+- **Simulada**, usada quando o cliente não tem chave configurada ou nos testes. A tela deve dizer que a leitura é simulada, e a leitura simulada nunca grava em Agenda real.
+- **Visão por IA** (Agno com Claude). Chave **por cliente** no cofre de segredos (`BRM_SECRET_<CLIENTE>_ANTHROPIC_API_KEY`), sem queda para chave global nem para outro provedor. Modelo definido na configuração do cliente.
+
+## Aviso ao gerente
+
+Lista na Central (só gestor) com os pagamentos lançados: quando, quem lançou, paciente, valor, forma, origem (comprovante ou chat). Marcas: valor ou data corrigidos, valor diferente do saldo do paciente. Sem e-mail ou WhatsApp nesta entrega.
+
+## Dados e privacidade
+
+- O arquivo fica na pasta de dados do cliente, nunca no vault nem no git.
+- O resumo que volta ao chat tem só valor, forma e paciente. Documento e dados bancários do pagador não vão ao chat nem à auditoria.
+- Com o extrator por IA, a imagem é enviada à Anthropic. A clínica precisa saber e concordar antes do uso real.
+- Testes usam apenas comprovantes fictícios.
+
+## Fora desta entrega
+
+Conciliação com extrato bancário, envio de aviso por e-mail, retenção e descarte dos arquivos (a definir).
+
+## Limite conhecido
+
+Um comprovante não prova que o dinheiro entrou. Sem conferência prévia do gerente, a proteção contra falsificação é posterior: o aviso e a conferência com o extrato.

@@ -48,6 +48,14 @@ class StateStore:
             colunas = {r[1] for r in con.exec_driver_sql("PRAGMA table_info(atributos_usuario)")}
             if "nome" not in colunas:
                 con.exec_driver_sql("ALTER TABLE atributos_usuario ADD COLUMN nome VARCHAR")
+            comprovantes = {
+                r[1] for r in con.exec_driver_sql("PRAGMA table_info(comprovante_pagamento)")
+            }
+            if comprovantes and "valor_diferente_saldo" not in comprovantes:
+                con.exec_driver_sql(
+                    "ALTER TABLE comprovante_pagamento "
+                    "ADD COLUMN valor_diferente_saldo BOOLEAN NOT NULL DEFAULT 0"
+                )
 
     def get_execucao(self, idempotency_key: str) -> dict[str, Any] | None:
         with Session(self.engine) as session:
@@ -246,6 +254,28 @@ class AcaoRow(StateBase):
     resultado: Mapped[str | None] = mapped_column(Text, default=None)
     motivo: Mapped[str | None] = mapped_column(default=None)
     concluida_em: Mapped[datetime | None] = mapped_column(default=None)
+
+
+class ComprovantePagamentoRow(StateBase):
+    """Dados privados do comprovante; hashes só viram deduplicação após a baixa."""
+
+    __tablename__ = "comprovante_pagamento"
+    __table_args__ = (UniqueConstraint("acao_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    acao_id: Mapped[str] = mapped_column(index=True)
+    arquivo: Mapped[str]
+    mime: Mapped[str]
+    hash_arquivo: Mapped[str]
+    sha256_registrado: Mapped[str | None] = mapped_column(unique=True, default=None)
+    extracao: Mapped[str] = mapped_column(Text)
+    pessoa_informada: Mapped[str | None] = mapped_column(default=None)
+    corrigiu_valor: Mapped[bool] = mapped_column(default=False)
+    corrigiu_data: Mapped[bool] = mapped_column(default=False)
+    simulado: Mapped[bool] = mapped_column(default=False)
+    pagamento_id: Mapped[str | None] = mapped_column(default=None)
+    registrado_em: Mapped[datetime | None] = mapped_column(default=None)
+    valor_diferente_saldo: Mapped[bool] = mapped_column(default=False)
 
 
 class ModeloAprovadoRow(StateBase):

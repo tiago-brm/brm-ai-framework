@@ -148,6 +148,18 @@ class SecretStore:
             return path.read_text().strip()
         raise SecretNotFound(name)
 
+    def get_do_cliente(self, name: str) -> str:
+        """Lê somente o segredo escopado ao cliente, sem queda para segredo global."""
+        if not self._client_id or not _SECRET_NAME.fullmatch(name):
+            raise SecretNotFound(name)
+        env = os.getenv(self._env_key(self._client_id, name))
+        if env:
+            return env
+        scoped = self._dir / self._client_id / name
+        if scoped.is_file():
+            return scoped.read_text().strip()
+        raise SecretNotFound(name)
+
     def resolve(self, text: str) -> str:
         return _SECRET_REF.sub(lambda m: self.get(m.group(1)), text)
 

@@ -45,7 +45,6 @@ def _dia(valor: Any) -> str | None:
 def montar_fontes_recibo(recibo: dict[str, Any]) -> dict[str, Any]:
     pagamento = recibo.get("payment") or {}
     pagador = recibo.get("payer") or {}
-    documento = pagador.get("document") or {}
     profissionais = []
     for p in recibo.get("professionals") or []:
         nome, crp = p.get("name"), p.get("crp")
@@ -64,7 +63,6 @@ def montar_fontes_recibo(recibo: dict[str, Any]) -> dict[str, Any]:
             "data": _dia(pagamento.get("received_at_local")),
             "forma": ROTULOS.get(str(forma), forma),
             "pagador_nome": pagador.get("name"),
-            "pagador_cpf": documento.get("value") if documento.get("masked") is True else None,
             "profissionais": ", ".join(profissionais) or None,
             "descricao": "; ".join(descricoes) or "atendimento clínico",
             "registrado_por": (recibo.get("registered_by") or {}).get("actor"),

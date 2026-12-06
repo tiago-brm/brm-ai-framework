@@ -57,6 +57,11 @@ identidade:
 central_acoes:
   url_base: http://localhost:8000
   validade_min: 30
+comprovantes_pagamento:
+  # EXEMPLO FICTÍCIO: a gestão deve substituir pelos favorecidos reais aprovados.
+  favorecidos_aprovados:
+  - Clínica Piloto Demonstração 00.000.000/0001-00
+  modelo_claude: claude-sonnet-4-5-20250929
 dados_do_emissor:
   razao_social: Clínica Piloto (exemplo)
   cnpj: 00.000.000/0001-00

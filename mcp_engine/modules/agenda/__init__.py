@@ -16,6 +16,7 @@ from mcp_engine.modules.agenda.bonus import (
     tipo_definir_aptidao_bonus,
     tipo_definir_corte_bonus,
 )
+from mcp_engine.modules.agenda.comprovante import tipo_registrar_comprovante
 from mcp_engine.modules.agenda.contrato import (
     FATOS_CONTRATO,
     fatos_contrato,
@@ -89,6 +90,7 @@ class AgendaModule(BaseModule):
         host.registrar_tipo_acao(tipo_emitir_contrato(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_atualizar_status(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_registrar_pagamento(host, self.abrir_provider))
+        host.registrar_tipo_acao(tipo_registrar_comprovante(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_confirmar_pagamento(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_isentar_cobranca(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_emitir_recibo(host, self.abrir_provider))

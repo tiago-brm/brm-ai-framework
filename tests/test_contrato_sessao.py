@@ -673,14 +673,16 @@ class TestBaixaReciboEBonus:
         assert "baixa na hora" in previa["dados"]["aviso"]
         assert "baixado" in saida["resumo"] and "Recibo nº 2026-000001" in saida["resumo"]
 
-    def test_valor_que_nao_bate_fica_aguardando_a_gerencia(self, engine, fake) -> None:
+    def test_valor_que_nao_bate_tambem_baixa_na_hora(self, engine, fake) -> None:
         previa, saida = self.pagar(engine, "150")
-        assert "aguardando conferência" in previa["dados"]["aviso"]
-        assert "aguardando conferência" in saida["resumo"] and "Recibo" not in saida["resumo"]
-        assert fake.pagamentos[0]["resposta"]["status"] == "PENDING_REVIEW"
+        assert "baixa na hora" in previa["dados"]["aviso"]
+        assert "baixado" in saida["resumo"] and "Recibo nº" in saida["resumo"]
+        assert fake.pagamentos[0]["resposta"]["status"] == "CONFIRMED"
 
     def test_gerencia_confirma_e_o_recibo_sai(self, engine, fake) -> None:
         _, pendente = self.pagar(engine, "150")
+        fake.pagamentos[0]["resposta"].update(status="PENDING_REVIEW", receipt=None)
+        fake.recibos.pop(pendente["pagamento_id"], None)
         como(SEC.perfil)
         r = engine.criar_acao(
             "agenda.confirmar_pagamento", {"pagamento_id": pendente["pagamento_id"]}
@@ -711,7 +713,7 @@ class TestBaixaReciboEBonus:
         assert item["campos_faltantes"] == []
         valores = {c["campo"]: c["valor"] for c in item["dados"]["campos"]}
         assert valores["recibo_numero"] == "2026-000001" and valores["recibo_valor"] == "R$ 200,00"
-        assert valores["recibo_pagador_cpf"] == "***.***.***-25"
+        assert "recibo_pagador_cpf" not in valores
         assert valores["recibo_profissionais"] == "Ana Souza (CRP 06/123456)"
         assert valores["recibo_forma"] == "dinheiro" and valores["recibo_extenso"] == "200 reais"
         assert valores["recibo_data"] == "03/11/2026"
@@ -724,6 +726,8 @@ class TestBaixaReciboEBonus:
 
     def test_recibo_de_pagamento_pendente_nao_e_emitido(self, engine, fake) -> None:
         _, pendente = self.pagar(engine, "150")
+        fake.pagamentos[0]["resposta"].update(status="PENDING_REVIEW", receipt=None)
+        fake.recibos.pop(pendente["pagamento_id"], None)
         como(SEC.perfil)
         r = engine.criar_acao(
             "agenda.emitir_recibo_pagamento", {"pagamento_id": pendente["pagamento_id"]}

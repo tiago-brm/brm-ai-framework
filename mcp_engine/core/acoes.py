@@ -79,6 +79,7 @@ class CampoFaltante:
     rotulo: str
     tipo: str = "texto"
     editavel: bool = False
+    obrigatorio: bool = True
 
 
 @dataclass(frozen=True)
@@ -146,6 +147,10 @@ class TipoAcao:
     executar: Callable[[ContextoAcao, dict[str, Any]], dict[str, Any]]
     preparar: Callable[[ContextoAcao, dict[str, Any]], Preparo] | None = None
     gravar_campos: Callable[[ContextoAcao, dict[str, Any], dict[str, str]], None] | None = None
+    receber_arquivo: Callable[[ContextoAcao, dict[str, Any], bytes, str], dict[str, Any]] | None = (
+        None
+    )
+    listar_lancamentos: Callable[[list[dict[str, Any]]], list[dict[str, Any]]] | None = None
     validade_min: int | None = None
     sensivel: bool = False
     papel_minimo: str = "viewer"
@@ -281,6 +286,32 @@ class AcaoStore:
                 )
                 or 0
             )
+
+    def confirmadas(self, tipo: str) -> list[dict[str, Any]]:
+        with Session(self._engine) as session:
+            rows = list(
+                session.scalars(
+                    select(AcaoRow)
+                    .where(AcaoRow.status == CONFIRMADA)
+                    .order_by(AcaoRow.concluida_em.desc())
+                )
+            )
+        feitas: list[dict[str, Any]] = []
+        for row in rows:
+            resultados = json.loads(row.resultado or "[]")
+            for i, pedido in enumerate(json.loads(row.itens)):
+                if pedido.get("tipo") != tipo:
+                    continue
+                feitas.append(
+                    {
+                        "acao_id": row.id,
+                        "quando": row.concluida_em.isoformat() if row.concluida_em else "",
+                        "lancado_por": row.confirmado_por,
+                        "argumentos": pedido.get("argumentos", {}),
+                        "resultado": resultados[i] if i < len(resultados) else {},
+                    }
+                )
+        return feitas
 
 
 Auditor = Callable[[str, bool, dict[str, Any]], None]
@@ -597,6 +628,35 @@ class CentralAcoes:
         )
         return corpo
 
+    @_na_sessao
+    def receber_arquivo(
+        self, identidade: Identidade, acao_id: str, conteudo: bytes, nome: str
+    ) -> dict[str, Any]:
+        acao = self._exigir(identidade, acao_id)
+        if len(acao.itens) != 1:
+            raise AcaoErro(422, "Esta ação não aceita comprovante.")
+        tipo = self._tipo(acao.itens[0]["tipo"])
+        if tipo.receber_arquivo is None:
+            raise AcaoErro(422, "Esta ação não aceita comprovante.")
+        with self._como(identidade):
+            try:
+                resultado = tipo.receber_arquivo(
+                    self._ctx(acao, identidade), acao.itens[0]["argumentos"], conteudo, nome
+                )
+            except ExecucaoFalhou as exc:
+                raise AcaoErro(422, exc.reason) from None
+        self._audit("comprovante_recebido", True, acao, pessoa=identidade.perfil.identity)
+        return resultado
+
+    def pagamentos_lancados(self, identidade: Identidade) -> list[dict[str, Any]]:
+        if _rank(identidade.perfil.role.value) < _rank("admin"):
+            raise AcaoErro(403, "Restrito ao gestor.")
+        itens: list[dict[str, Any]] = []
+        for tipo in self.registro.listar():
+            if tipo.listar_lancamentos is not None:
+                itens.extend(tipo.listar_lancamentos(self.store.confirmadas(tipo.nome)))
+        return sorted(itens, key=lambda item: str(item.get("quando", "")), reverse=True)
+
     def _conferir_pin(self, identidade: Identidade, acao: Acao, pin: str) -> None:
         resultado = self.atributos.verificar_pin(identidade.provedor, identidade.id, pin or "")
         if resultado.ok:
@@ -752,6 +812,7 @@ class CentralAcoes:
                 f"{i}.{f.nome}"
                 for i, (_, previa) in enumerate(self._previas(identidade, acao))
                 for f in previa.faltantes
+                if f.obrigatorio
             ]
             if faltando:
                 raise AcaoErro(422, "Preencha os campos obrigatórios.", faltantes=faltando)

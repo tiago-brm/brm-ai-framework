@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -149,6 +149,16 @@ def build_acoes_router(engine: BRMEngine) -> APIRouter:
         except AcaoErro as exc:
             raise _erro(exc) from None
 
+    @router.post("/acoes/{acao_id}/comprovante")
+    def receber_comprovante(acao_id: str, arquivo: UploadFile = File(...)) -> dict[str, Any]:
+        conteudo = arquivo.file.read(8 * 1024 * 1024 + 1)
+        try:
+            return central.receber_arquivo(
+                get_identidade(), acao_id, conteudo, arquivo.filename or "comprovante"
+            )
+        except AcaoErro as exc:
+            raise _erro(exc) from None
+
     @router.post("/acoes/{acao_id}/confirmar")
     def confirmar(acao_id: str, payload: ConfirmarRequest) -> dict[str, Any]:
         try:
@@ -171,6 +181,13 @@ def build_acoes_router(engine: BRMEngine) -> APIRouter:
     def cancelar(acao_id: str) -> dict[str, Any]:
         try:
             return central.cancelar(get_identidade(), acao_id)
+        except AcaoErro as exc:
+            raise _erro(exc) from None
+
+    @router.get("/pagamentos-lancados")
+    def pagamentos_lancados() -> dict[str, Any]:
+        try:
+            return {"pagamentos": central.pagamentos_lancados(get_identidade())}
         except AcaoErro as exc:
             raise _erro(exc) from None
 

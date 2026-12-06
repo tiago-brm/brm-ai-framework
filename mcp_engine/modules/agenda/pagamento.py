@@ -3,9 +3,8 @@
 O dinheiro da clínica é da Agenda: o framework não guarda o recebimento. O chat prepara o pedido
 com o nome do paciente, o valor e a forma; a pessoa confere na página e confirma com o PIN, e o
 framework grava na Agenda com ator e trace_id. A referência externa é derivada da ação, então
-repetir a confirmação nunca duplica o pagamento. Se o valor bate com um saldo em aberto a Agenda
-baixa na hora e devolve o recibo; se não bate, o pagamento fica aguardando conferência e a gerência
-o confirma por outra ação (`confirmar_pagamento`), que baixa e emite o recibo.
+repetir a confirmação nunca duplica o pagamento. O endpoint manual da Agenda baixa na hora e
+devolve o recibo; ainda tratamos uma resposta PENDING_REVIEW de instalações legadas.
 """
 
 from __future__ import annotations
@@ -141,6 +140,15 @@ def _reais(valor: Any) -> int | None:
         return None
 
 
+AVISO_DIFERE = "Valor diferente do saldo em aberto do paciente."
+
+
+def difere_do_saldo(saldo: Any, centavos: int) -> bool:
+    if not saldo:
+        return False
+    return centavos not in {_reais(saldo.get(c)) for c in ("outstanding", "accumulating")}
+
+
 def descrever_recibo(recibo: Any) -> dict[str, Any]:
     if not isinstance(recibo, dict):
         return {}
@@ -189,13 +197,9 @@ def tipo_registrar_pagamento(
             dados["saldo_vencido"] = _brl(saldo.get("outstanding"))
             dados["a_vencer_no_mes"] = _brl(saldo.get("accumulating"))
             dados["credito"] = _brl(saldo.get("credit"))
-            bate = centavos in {_reais(saldo.get("outstanding")), _reais(saldo.get("accumulating"))}
             dados["aviso"] = (
-                "O valor bate com o saldo do paciente: a Agenda dá baixa na hora e emite o recibo."
-                if bate
-                else "O valor não bate com o saldo de nenhuma fatura: a Agenda guarda o pagamento"
-                " aguardando conferência da gerência, que dá a baixa e emite o recibo. Se for"
-                " maior que o saldo, o excedente vira crédito do paciente."
+                "A Agenda dá baixa na hora e emite o recibo; se sobrar valor, o excedente vira"
+                " crédito do paciente."
             )
         if args.get("observacao"):
             dados["observacao"] = args["observacao"]
@@ -214,6 +218,10 @@ def tipo_registrar_pagamento(
         with abrir_provider(host) as provider:
             cliente = _resolver(provider, args)
             marca = hashlib.sha256(f"{cliente.id}|{centavos}|{forma}".encode()).hexdigest()[:8]
+            try:
+                saldo = provider.saldo_cliente(cliente.id)
+            except ExecucaoFalhou:
+                saldo = None
             resposta = provider.registrar_pagamento(
                 cliente.id,
                 centavos,
@@ -235,12 +243,31 @@ def tipo_registrar_pagamento(
             )
         else:
             texto = _texto_baixa(f"Pagamento de {valor}", resposta)
+        if not resposta.get("duplicate") and difere_do_saldo(saldo, centavos):
+            texto += f" {AVISO_DIFERE}"
         return {
             "resumo": texto,
             "pagamento_id": resposta.get("payment_id") or resposta.get("id"),
             "status_agenda": resposta.get("status"),
             **descrever_recibo(resposta.get("receipt")),
         }
+
+    def listar(feitas: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [
+            {
+                "quando": f["quando"],
+                "lancado_por": f["lancado_por"],
+                "paciente": f["argumentos"].get("paciente") or "Paciente da Agenda",
+                "valor": f["argumentos"].get("valor"),
+                "forma": f["argumentos"].get("forma"),
+                "origem": "chat",
+                "valor_corrigido": False,
+                "data_corrigida": False,
+                "valor_diferente_saldo": AVISO_DIFERE in f["resultado"].get("resumo", ""),
+            }
+            for f in feitas
+            if f["resultado"].get("ok")
+        ]
 
     return TipoAcao(
         nome="registrar_pagamento",
@@ -255,6 +282,7 @@ def tipo_registrar_pagamento(
         resumir=resumir,
         carregar=carregar,
         executar=executar,
+        listar_lancamentos=listar,
     )
 
 

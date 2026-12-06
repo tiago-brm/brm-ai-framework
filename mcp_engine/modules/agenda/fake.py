@@ -143,17 +143,13 @@ class FakeAgendaProvider:
         anterior = next((p for p in self.pagamentos if p["referencia"] == referencia), None)
         if anterior is not None:
             return {**anterior["resposta"], "duplicate": True}
-        saldo = self.saldos.get(customer_id, {})
-        bate = centavos in {
-            round(float(saldo.get(k) or 0) * 100) for k in ("outstanding", "accumulating")
-        }
         pid = f"00000000-0000-4000-8000-{len(self.pagamentos) + 1:012d}"
         resposta = {
             "success": True,
             "payment_id": pid,
-            "status": "CONFIRMED" if bate else "PENDING_REVIEW",
+            "status": "CONFIRMED",
             "duplicate": False,
-            "receipt": self._recibo(pid, customer_id, centavos, metodo, ator) if bate else None,
+            "receipt": self._recibo(pid, customer_id, centavos, metodo, ator),
         }
         self.pagamentos.append(
             {

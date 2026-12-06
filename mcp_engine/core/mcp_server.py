@@ -381,6 +381,7 @@ class BRMEngine:
             leitor_documentos=self.documentos.emitidos,
             vault_root=self._vault_root(),
             reindex_vault=self._module_reindex_vault,
+            client_config=cfg,
         )
         self._iniciar_caderno(skip_config_integrity)
         self._validar_fatos_de_modulo()

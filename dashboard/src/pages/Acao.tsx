@@ -106,6 +106,17 @@ type Confirmacao = {
   motivo?: string;
   resultado: ResultadoItem[];
 };
+type PagamentoLancado = {
+  quando: string;
+  lancado_por: string | null;
+  paciente: string | null;
+  valor: string;
+  forma: string;
+  origem: "comprovante" | "chat";
+  valor_corrigido: boolean;
+  data_corrigida: boolean;
+  valor_diferente_saldo: boolean;
+};
 
 function mensagemDeFalha(f: Falha): string {
   const extra = f.extra;
@@ -139,6 +150,8 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
   const [valores, setValores] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState<Confirmacao | null>(null);
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [pagamentos, setPagamentos] = useState<PagamentoLancado[]>([]);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -150,6 +163,10 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
       ]);
       setEu(quem);
       setAcao(dados);
+      if (quem.papel === "admin" || quem.papel === "super_admin") {
+        const lista = await chamar<{ pagamentos: PagamentoLancado[] }>("/pagamentos-lancados");
+        setPagamentos(lista.pagamentos);
+      }
     } catch (e) {
       const f = e as Falha;
       if (f.status === 401) {
@@ -198,13 +215,12 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
     setEnviando(true);
     setErro(null);
     const campos = acao.itens.flatMap((item) =>
-      item.campos_faltantes
-        .filter((c) => c.editavel && valores[`${item.indice}:${c.nome}`]?.trim())
-        .map((c) => ({
-          item: item.indice,
-          nome: c.nome,
-          valor: valores[`${item.indice}:${c.nome}`].trim(),
-        })),
+      item.campos_faltantes.flatMap((c) => {
+        if (!c.editavel) return [];
+        const mostrado = item.dados.campos?.find((linha) => linha.campo === c.nome)?.valor;
+        const valor = valores[`${item.indice}:${c.nome}`] ?? mostrado ?? "";
+        return valor.trim() ? [{ item: item.indice, nome: c.nome, valor: valor.trim() }] : [];
+      }),
     );
     try {
       const r = await chamar<Confirmacao>(`/acoes/${acao.acao_id}/${rota}`, {
@@ -231,6 +247,32 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
     setEnviando(true);
     try {
       await chamar(`/acoes/${acao.acao_id}/cancelar`, { method: "POST" });
+      await carregar();
+    } catch (err) {
+      setErro(mensagemDeFalha(err as Falha));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function enviarComprovante() {
+    if (!acao || !arquivo) return;
+    setEnviando(true);
+    setErro(null);
+    try {
+      const form = new FormData();
+      form.append("arquivo", arquivo);
+      const resposta = await fetch(`${getBaseUrl()}/api/central/acoes/${acao.acao_id}/comprovante`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${lerToken()}` },
+        body: form,
+      });
+      if (!resposta.ok) {
+        const corpo = (await resposta.json().catch(() => ({}))) as { detail?: unknown };
+        const detalhe = corpo.detail as { motivo?: string } | undefined;
+        throw { status: resposta.status, motivo: detalhe?.motivo || resposta.statusText, extra: {} };
+      }
+      setArquivo(null);
       await carregar();
     } catch (err) {
       setErro(mensagemDeFalha(err as Falha));
@@ -378,6 +420,35 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
                     </div>
                     <p>{item.resumo}</p>
 
+                    {item.dados.aguarda_comprovante === true && (
+                      <div className="space-y-2">
+                        <label htmlFor={`arquivo-${item.indice}`} className="label">
+                          Comprovante (JPG, PNG ou PDF; até 8 MB)
+                        </label>
+                        <input
+                          id={`arquivo-${item.indice}`}
+                          type="file"
+                          accept="image/jpeg,image/png,application/pdf"
+                          className="input"
+                          onChange={(e) => setArquivo(e.target.files?.[0] || null)}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={!arquivo || enviando}
+                          onClick={() => void enviarComprovante()}
+                        >
+                          Enviar e ler comprovante
+                        </button>
+                      </div>
+                    )}
+
+                    {item.dados.leitura_simulada === true && (
+                      <p className="badge-outline-warning">
+                        Leitura simulada: nunca registra em uma Agenda real.
+                      </p>
+                    )}
+
                     {item.dados.campos && (
                       <table className="data-table">
                         <tbody>
@@ -414,7 +485,11 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
                             <input
                               id={`ac-${chave}`}
                               className="input"
-                              value={valores[chave] || ""}
+                              value={
+                                valores[chave] ??
+                                item.dados.campos?.find((linha) => linha.campo === c.nome)?.valor ??
+                                ""
+                              }
                               onChange={(e) =>
                                 setValores({ ...valores, [chave]: e.target.value })
                               }
@@ -506,6 +581,27 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
                 )}
               </div>
             ))}
+          </div>
+        </Card>
+      )}
+
+      {eu && (eu.papel === "admin" || eu.papel === "super_admin") && pagamentos.length > 0 && (
+        <Card title="Pagamentos lançados">
+          <div className="card-body overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr><th>Quando</th><th>Lançado por</th><th>Paciente</th><th>Valor</th><th>Forma</th><th>Origem</th><th>Marcas</th></tr>
+              </thead>
+              <tbody>
+                {pagamentos.map((p, indice) => (
+                  <tr key={`${p.quando}-${indice}`}>
+                    <td>{formatarHora(p.quando)}</td><td>{p.lancado_por || "—"}</td><td>{p.paciente || "—"}</td><td>{p.valor}</td>
+                    <td>{p.forma}</td><td>{p.origem}</td>
+                    <td>{[p.valor_corrigido && "valor corrigido", p.data_corrigida && "data corrigida", p.valor_diferente_saldo && "saldo diferente"].filter(Boolean).join(", ") || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </Card>
       )}

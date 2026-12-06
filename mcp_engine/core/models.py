@@ -268,12 +268,22 @@ class CentralAcoesConfig(_StrictModel):
         return self
 
 
+class ComprovantesPagamentoConfig(_StrictModel):
+    """Parâmetros aprovados pela gestão para leitura de comprovantes."""
+
+    favorecidos_aprovados: tuple[str, ...] = ()
+    modelo_claude: str | None = None
+
+
 class ClientConfig(_StrictModel):
     client_id: str
     context: str | None = None
     foco_trabalho: bool | str = False
     identidade: IdentidadeConfig = Field(default_factory=IdentidadeConfig)
     central_acoes: CentralAcoesConfig = Field(default_factory=CentralAcoesConfig)
+    comprovantes_pagamento: ComprovantesPagamentoConfig = Field(
+        default_factory=ComprovantesPagamentoConfig
+    )
     dados_do_emissor: dict[str, str] = Field(default_factory=dict)
     simulador: bool = True
     domain_allowlist: tuple[str, ...] = Field(min_length=1)

@@ -2,7 +2,7 @@
 tipo: modelo
 zona: modelos
 documento: recibo-pagamento
-versao: 1
+versao: 2
 exemplo: true
 titulo: Recibo de prestação de serviço (EXEMPLO)
 ---
@@ -10,7 +10,7 @@ titulo: Recibo de prestação de serviço (EXEMPLO)
 
 **Nº {{ recibo.numero }}** · **{{ recibo.valor }}**
 
-Recebi de **{{ recibo.pagador_nome }}**, CPF {{ recibo.pagador_cpf }}, a importância de **{{ recibo.extenso }}**, referente a **{{ recibo.descricao }}**, pago em {{ recibo.forma }}.
+Recebi de **{{ recibo.pagador_nome }}**, a importância de **{{ recibo.extenso }}**, referente a **{{ recibo.descricao }}**, pago em {{ recibo.forma }}.
 
 Atendimento realizado por: {{ recibo.profissionais }}.
 

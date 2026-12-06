@@ -141,6 +141,7 @@ class ModuleHost:
     leitor_documentos: Callable[..., list[dict[str, Any]]] | None = None
     vault_root: Path | None = None
     reindex_vault: Callable[[], int] | None = None
+    client_config: Any = None
 
     def module_api(self, nome: str) -> Any:
         """API pública de outro módulo habilitado no mesmo cliente (nunca o banco dele)."""
@@ -405,6 +406,7 @@ def install_modules(
     leitor_documentos: Callable[..., list[dict[str, Any]]] | None = None,
     vault_root: Path | None = None,
     reindex_vault: Callable[[], int] | None = None,
+    client_config: Any = None,
 ) -> dict[str, Callable[..., dict[str, Any]]]:
     tools: dict[str, Callable[..., dict[str, Any]]] = {}
     for name, module in modules.items():
@@ -412,6 +414,7 @@ def install_modules(
             module=name,
             client_id=client_id,
             data_root=Path(data_root),
+            client_config=client_config,
             handlers=NamespacedHandlers(name, registry),
             secrets=secrets,
             add_vault_note=add_vault_note,
