@@ -19,6 +19,7 @@ from mcp_engine.modules.agenda.provider import (
     Responsavel,
     Servico,
     StatusSessao,
+    Unidade,
 )
 
 
@@ -46,6 +47,7 @@ class FakeAgendaProvider:
         self.recibos: dict[str, dict[str, Any]] = {}
         self.agendamentos_criados: list[dict[str, Any]] = []
         self.unidades_por_profissional: dict[str, list[str]] = {}
+        self.unidades: list[Unidade] = []
         self.confirmacoes: list[dict[str, Any]] = []
         self.isencoes: list[dict[str, Any]] = []
         self.multas: dict[str, float] = {}
@@ -93,6 +95,14 @@ class FakeAgendaProvider:
     def listar_profissionais(self) -> list[Profissional]:
         self._checar()
         return list(self.profissionais)
+
+    def listar_unidades(self) -> list[Unidade]:
+        self._checar()
+        return list(self.unidades)
+
+    def unidades_por_staff(self) -> dict[str, set[str]]:
+        self._checar()
+        return {staff: set(ids) for staff, ids in self.unidades_por_profissional.items()}
 
     def buscar_clientes(self, busca: str = "", limite: int = 20, offset: int = 0) -> list[Cliente]:
         self._checar()

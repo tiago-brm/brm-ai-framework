@@ -21,6 +21,7 @@ from mcp_engine.modules.agenda.provider import (
     HttpAgendaCadastroProvider,
     Profissional,
     Servico,
+    Unidade,
 )
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -121,6 +122,23 @@ def test_conflito_de_horario_vem_da_agenda(engine, fake) -> None:
     assert "Conflito de horário" in str(r)
 
 
+def test_unidade_pelo_nome_e_na_previa_da_central(engine, fake) -> None:
+    fake.unidades = [Unidade("u1", "Unidade Adolescentes"), Unidade("u2", "Unidade Infância")]
+    fake.unidades_por_profissional = {"p1": ["u1", "u2"]}
+    nomes = "Unidade Adolescentes, Unidade Infância"
+    for extra in ({}, {"unidade": "unidade"}, {"unidade": "Centro"}):
+        assert nomes in str(agendar(engine, **extra))
+    assert fake.agendamentos_criados == []
+    r = agendar(engine, unidade="infancia")
+    assert fake.agendamentos_criados[0]["unidade_id"] == "u2"
+    assert json.loads(r["result"])["unidade"] == "Unidade Infância"
+
+    tipo = engine.extensoes.acoes.get("nucleo.executar_skill")
+    args = {"profissional": "Ana Souza", "unidade": "adolesc"}
+    previa = tipo.carregar(None, {"skill": "agendar_paciente", "argumentos": args})
+    assert previa.resumo.endswith("Unidade: Unidade Adolescentes")
+
+
 @pytest.mark.parametrize(
     ("status", "corpo", "esperado"),
     [
@@ -165,6 +183,25 @@ def test_contrato_http_da_criacao(status, corpo, esperado) -> None:
         "starts_at",
     }
     assert pedidos[0].headers["x-brm-actor"] == "chat@x"
+
+
+def test_contrato_http_das_unidades() -> None:
+    corpos = {
+        "/api/v1/clinic/locations": [{"id": "u1", "name": "Centro"}],
+        "/api/v1/clinic/staff-locations": [
+            {"staff_id": "p1", "location_id": "u1", "is_active": True},
+            {"staff_id": "p1", "location_id": "u2", "is_active": False},
+        ],
+    }
+    provider = HttpAgendaCadastroProvider(
+        "https://agenda.exemplo",
+        "chave",
+        transport=httpx.MockTransport(
+            lambda p: httpx.Response(200, json={"data": corpos[p.url.path]})
+        ),
+    )
+    assert provider.listar_unidades() == [Unidade("u1", "Centro")]
+    assert provider.unidades_por_staff() == {"p1": {"u1"}}
 
 
 def test_viewer_so_alcanca_a_lista_livre(engine) -> None:

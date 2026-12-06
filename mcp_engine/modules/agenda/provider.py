@@ -99,6 +99,12 @@ class Profissional:
 
 
 @dataclass(frozen=True)
+class Unidade:
+    id: str
+    nome: str
+
+
+@dataclass(frozen=True)
 class Cliente:
     id: str
     nome: str
@@ -147,6 +153,10 @@ class StatusSessao:
 
 
 class AgendaCadastroProvider(Protocol):
+    def listar_unidades(self) -> list[Unidade]: ...
+
+    def unidades_por_staff(self) -> dict[str, set[str]]: ...
+
     def obter_agendamento(self, agendamento_id: str) -> Agendamento | None: ...
 
     def obter_cliente(
@@ -518,6 +528,24 @@ class HttpAgendaCadastroProvider(HttpAgendaProvider):
     A leitura vem mascarada; só com ator e trace (e a finalidade) o CPF e o endereço completos
     são pedidos, o que a Agenda registra em `pii_access_log`. Escrever é sempre `PATCH` com
     `X-BRM-Actor` e `X-BRM-Trace-Id`."""
+
+    def listar_unidades(self) -> list[Unidade]:
+        return [
+            Unidade(
+                id=_texto(i, "id", obrigatorio=True) or "",
+                nome=_texto(i, "name", obrigatorio=True) or "",
+            )
+            for i in _lista(self._get("api/v1/clinic/locations", {}))
+        ]
+
+    def unidades_por_staff(self) -> dict[str, set[str]]:
+        vinculos: dict[str, set[str]] = {}
+        for i in _lista(self._get("api/v1/clinic/staff-locations", {})):
+            if i.get("is_active") is False:
+                continue
+            staff = _texto(i, "staff_id", obrigatorio=True) or ""
+            vinculos.setdefault(staff, set()).add(_texto(i, "location_id", obrigatorio=True) or "")
+        return vinculos
 
     def _chamar(
         self,

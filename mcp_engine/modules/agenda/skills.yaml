@@ -143,9 +143,10 @@ skills:
       type: string
       description: Hora de início (HH:MM), no fuso do estabelecimento.
       required: true
-    unidade_id:
+    unidade:
       type: string
-      description: Identificador da unidade na Agenda, só se a Agenda exigir.
+      description: Nome da unidade (pode ser parte dele). Necessário quando o profissional atende
+        em mais de uma; não invente, pergunte ao usuário.
     observacao:
       type: string
       description: Observação livre (até 500 caracteres).

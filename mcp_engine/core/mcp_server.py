@@ -235,9 +235,23 @@ def _tipo_acao_skill(engine: BRMEngine) -> TipoAcao:
         skill = engine._find_skill(args["skill"])
         return engine._resumo(skill, args["argumentos"]) if skill else args["skill"]
 
+    def complemento(args: dict[str, Any]) -> str:
+        skill = engine._find_skill(args["skill"])
+        nome = skill.executor.handler if skill else None
+        if nome not in engine.handlers.names():
+            return ""
+        previa = getattr(engine.handlers.get(nome), "previa", None)
+        if previa is None:
+            return ""
+        try:
+            return previa(args["argumentos"])
+        except ExecucaoFalhou as exc:
+            return exc.reason
+
     def carregar(ctx: Any, args: dict[str, Any]) -> Previa:
+        extra = complemento(args)
         return Previa(
-            resumo=resumir(args),
+            resumo=f"{resumir(args)}. {extra}" if extra else resumir(args),
             dados={"skill": args["skill"], "argumentos": args["argumentos"]},
         )
 
