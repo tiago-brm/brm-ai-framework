@@ -199,6 +199,11 @@ class TestCriacao:
         assert r["allowed"] and re.fullmatch(r"[0-9a-f]{32}", r["acao_id"])
         assert r["link"] == f"https://cli.brm.test/acao/{r['acao_id']}"
         assert "?" not in r["link"] and r["status"] == "pendente"
+
+    def test_link_usa_a_origem_publica_quando_definida(self, amb, monkeypatch) -> None:
+        monkeypatch.setenv("BRM_PUBLIC_ORIGIN", "https://agent-test.exemplo.test/")
+        r = criar(amb)
+        assert r["link"] == f"https://agent-test.exemplo.test/acao/{r['acao_id']}"
         expira = datetime.fromisoformat(r["expira_em"])
         assert timedelta(minutes=29) < expira - datetime.now(UTC) <= timedelta(minutes=30)
 

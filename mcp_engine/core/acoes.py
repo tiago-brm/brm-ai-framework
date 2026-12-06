@@ -12,6 +12,7 @@ import functools
 import hashlib
 import json
 import logging
+import os
 import re
 import secrets
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -367,8 +368,13 @@ class CentralAcoes:
         self._agora = agora
         self._verificar_entrada = verificar_entrada
 
+    @property
+    def _url_base(self) -> str:
+        publica = os.getenv("BRM_PUBLIC_ORIGIN", "").strip()
+        return (publica or self.config.url_base or "").rstrip("/")
+
     def link(self, acao_id: str) -> str:
-        return f"{(self.config.url_base or '').rstrip('/')}/acao/{acao_id}"
+        return f"{self._url_base}/acao/{acao_id}"
 
     def _ctx(self, acao: Acao | None, identidade: Identidade, item: int = 0) -> ContextoAcao:
         meta = acao.itens[item].get("meta", {}) if acao is not None else {}
@@ -412,7 +418,7 @@ class CentralAcoes:
             return {"allowed": False, "reason": exc.motivo, **exc.extra}
 
     def _criar(self, identidade: Identidade, itens: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-        if not self.config.url_base:
+        if not self._url_base:
             raise AcaoErro(503, "A Central de Ações não está configurada neste cliente.")
         if not itens or len(itens) > self.config.max_itens_lote:
             raise AcaoErro(422, f"Envie de 1 a {self.config.max_itens_lote} itens.")
