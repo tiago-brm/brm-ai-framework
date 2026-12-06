@@ -128,6 +128,7 @@ class Extensoes:
         self.provedores = ProvedoresFatos()
         self.acoes = RegistroAcoes()
         self.verificacoes: dict[str, Callable[[], dict[str, Any]]] = {}
+        self.rotinas: dict[str, Callable[[], None]] = {}
         for tipo in _tipos_nativos():
             self.tipos[tipo.nome] = tipo
 

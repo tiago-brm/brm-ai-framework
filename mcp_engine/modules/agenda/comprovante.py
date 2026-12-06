@@ -18,6 +18,7 @@ from mcp_engine.core.executor import ExecucaoFalhou, SecretNotFound
 from mcp_engine.core.models import ComprovantesPagamentoConfig
 from mcp_engine.core.state import ComprovantePagamentoRow, StateStore
 from mcp_engine.modules import ModuleHost
+from mcp_engine.modules.agenda.aviso_gestor import AvisoGestor
 from mcp_engine.modules.agenda.fake import FakeAgendaProvider
 from mcp_engine.modules.agenda.pagamento import (
     _centavos,
@@ -233,6 +234,7 @@ class ComprovanteStore:
                 )
             )
         quem = {f["acao_id"]: f["lancado_por"] for f in feitas}
+        nomes = {f["acao_id"]: f.get("lancado_por_nome") for f in feitas}
         itens: list[dict[str, Any]] = []
         for row in registros:
             dados = json.loads(row.extracao)
@@ -240,6 +242,7 @@ class ComprovanteStore:
                 {
                     "quando": row.registrado_em.isoformat() if row.registrado_em else "",
                     "lancado_por": quem.get(row.acao_id),
+                    "lancado_por_nome": nomes.get(row.acao_id),
                     "paciente": row.pessoa_informada,
                     "valor": formatar_brl(int(dados["valor_centavos"])),
                     "forma": "Pix" if dados["forma"] == "PIX" else "cartão",
@@ -368,7 +371,9 @@ def _exibicao(row: ComprovantePagamentoRow, dados: dict[str, Any]) -> dict[str, 
     }
 
 
-def tipo_registrar_comprovante(host: ModuleHost, abrir_provider: Any) -> TipoAcao:
+def tipo_registrar_comprovante(
+    host: ModuleHost, abrir_provider: Any, aviso: AvisoGestor
+) -> TipoAcao:
     config = (
         host.client_config.comprovantes_pagamento
         if host.client_config
@@ -390,9 +395,38 @@ def tipo_registrar_comprovante(host: ModuleHost, abrir_provider: Any) -> TipoAca
     def resumir(args: dict[str, Any]) -> str:
         return "Ler comprovante e registrar pagamento na Agenda"
 
+    def motivo_recusa(dados: dict[str, Any]) -> str | None:
+        try:
+            _validar(dados, config.favorecidos_aprovados)
+            if store.registrado_por_referencia(_referencia(dados)):
+                return "Este comprovante já foi registrado."
+        except ExecucaoFalhou as exc:
+            return exc.reason
+        except Exception:
+            return "Não foi possível conferir o comprovante."
+        return None
+
     def receber(
         ctx: ContextoAcao, args: dict[str, Any], conteudo: bytes, nome: str
     ) -> dict[str, Any]:
+        lido: dict[str, Any] = {}
+        quem = ctx.nome_ator or ctx.ator
+        try:
+            row = ler(ctx, args, conteudo, lido)
+        except Exception as exc:
+            motivo = (
+                exc.reason if isinstance(exc, ExecucaoFalhou) else "Não foi possível ler o arquivo."
+            )
+            aviso.leitura(
+                lido, args.get("paciente"), quem, motivo, bool(lido.get("leitura_simulada"))
+            )
+            raise
+        aviso.leitura(lido, row.pessoa_informada, quem, motivo_recusa(lido), row.simulado)
+        return {"leitura_simulada": row.simulado}
+
+    def ler(
+        ctx: ContextoAcao, args: dict[str, Any], conteudo: bytes, lido: dict[str, Any]
+    ) -> ComprovantePagamentoRow:
         if not conteudo or len(conteudo) > _MAX_ARQUIVO:
             raise ExecucaoFalhou("O comprovante deve ter até 8 MB.")
         mime = _mime(conteudo)
@@ -405,6 +439,7 @@ def tipo_registrar_comprovante(host: ModuleHost, abrir_provider: Any) -> TipoAca
             dados["valor_centavos"] = None
         dados["original_valor_centavos"] = dados["valor_centavos"]
         dados["original_data"] = dados.get("data")
+        lido.update(dados, leitura_simulada=leitor.simulado)
         row = store.salvar(
             ctx.acao_id,
             conteudo,
@@ -416,7 +451,7 @@ def tipo_registrar_comprovante(host: ModuleHost, abrir_provider: Any) -> TipoAca
             leitor.simulado,
         )
         store.atualizar(row, extracao=json.dumps(dados, sort_keys=True))
-        return {"leitura_simulada": leitor.simulado}
+        return row
 
     def carregar(ctx: ContextoAcao, args: dict[str, Any]) -> Previa:
         row = store.obter(ctx.acao_id)

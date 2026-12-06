@@ -62,6 +62,9 @@ comprovantes_pagamento:
   favorecidos_aprovados:
   - Clínica Piloto Demonstração 00.000.000/0001-00
   modelo_leitura: anthropic/claude-haiku-5.5
+  # E-mail ao gestor: destinatários só no cofre (segredo avisos_email_destinatarios).
+  horario_resumo_diario: '19:00'
+  fuso: America/Campo_Grande
 dados_do_emissor:
   razao_social: Clínica Piloto (exemplo)
   cnpj: 00.000.000/0001-00

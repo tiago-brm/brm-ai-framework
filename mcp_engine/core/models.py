@@ -3,8 +3,9 @@ from __future__ import annotations
 from datetime import datetime
 from enum import Enum
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SCHEMA_VERSION = 1
 
@@ -273,6 +274,17 @@ class ComprovantesPagamentoConfig(_StrictModel):
 
     favorecidos_aprovados: tuple[str, ...] = ()
     modelo_leitura: str | None = None
+    horario_resumo_diario: str = Field(default="19:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    fuso: str = "America/Campo_Grande"
+
+    @field_validator("fuso")
+    @classmethod
+    def _fuso_conhecido(cls, valor: str) -> str:
+        try:
+            ZoneInfo(valor)
+        except Exception:
+            raise ValueError(f"fuso desconhecido: {valor!r}") from None
+        return valor
 
 
 class ClientConfig(_StrictModel):

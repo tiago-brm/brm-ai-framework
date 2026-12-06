@@ -108,6 +108,7 @@ class ContextoAcao:
     meta: Mapping[str, Any] = field(default_factory=dict)
     liberado_por: str | None = None
     documentos: Any = None
+    nome_ator: str | None = None
 
     def emitir_documento(
         self,
@@ -307,6 +308,7 @@ class AcaoStore:
                         "acao_id": row.id,
                         "quando": row.concluida_em.isoformat() if row.concluida_em else "",
                         "lancado_por": row.confirmado_por,
+                        "lancado_por_nome": row.confirmado_nome,
                         "argumentos": pedido.get("argumentos", {}),
                         "resultado": resultados[i] if i < len(resultados) else {},
                     }
@@ -638,11 +640,13 @@ class CentralAcoes:
         tipo = self._tipo(acao.itens[0]["tipo"])
         if tipo.receber_arquivo is None:
             raise AcaoErro(422, "Esta ação não aceita comprovante.")
+        ctx = replace(
+            self._ctx(acao, identidade),
+            nome_ator=self.atributos.nome(identidade.provedor, identidade.id),
+        )
         with self._como(identidade):
             try:
-                resultado = tipo.receber_arquivo(
-                    self._ctx(acao, identidade), acao.itens[0]["argumentos"], conteudo, nome
-                )
+                resultado = tipo.receber_arquivo(ctx, acao.itens[0]["argumentos"], conteudo, nome)
             except ExecucaoFalhou as exc:
                 raise AcaoErro(422, exc.reason) from None
         self._audit("comprovante_recebido", True, acao, pessoa=identidade.perfil.identity)
@@ -651,6 +655,10 @@ class CentralAcoes:
     def pagamentos_lancados(self, identidade: Identidade) -> list[dict[str, Any]]:
         if _rank(identidade.perfil.role.value) < _rank("admin"):
             raise AcaoErro(403, "Restrito ao gestor.")
+        return self.lancamentos()
+
+    def lancamentos(self) -> list[dict[str, Any]]:
+        """Sem checagem de papel: só para rotinas internas do servidor."""
         itens: list[dict[str, Any]] = []
         for tipo in self.registro.listar():
             if tipo.listar_lancamentos is not None:
@@ -834,6 +842,7 @@ class CentralAcoes:
                 confirmado_por=pessoa,
                 confirmado_papel=identidade.perfil.role.value,
                 confirmado_provedor=identidade.provedor,
+                confirmado_nome=self.atributos.nome(identidade.provedor, identidade.id),
                 metodo=metodo,
                 liberado_por=pessoa if liberacao else None,
             )

@@ -37,9 +37,9 @@ Interface única, com duas implementações:
 
 ## Aviso ao gerente
 
-Lista na Central (só gestor) com os pagamentos lançados: quando, quem lançou, paciente, valor, forma, origem (comprovante ou chat). Marcas: valor ou data corrigidos, valor diferente do saldo do paciente. Sem e-mail ou WhatsApp nesta entrega. Limite: hoje a lista aparece no rodapé de qualquer página da Central aberta por um gestor; não há aviso ativo.
+Lista na Central (só gestor) com os pagamentos lançados: quando, quem lançou, paciente, valor, forma, origem (comprovante ou chat). Marcas: valor ou data corrigidos, valor diferente do saldo do paciente. E-mail ao gestor na seção abaixo; sem WhatsApp. Limite: hoje a lista aparece no rodapé de qualquer página da Central aberta por um gestor; não há aviso ativo.
 
-## E-mail ao gestor (decisão de 2026-12-05, a implementar)
+## E-mail ao gestor (decisão de 2026-12-05, implementada)
 
 - **A cada comprovante lido:** um e-mail com valor, forma, quem anexou, iniciais do paciente (se informado) e o resultado da leitura (apto a lançar ou recusado, com o motivo).
 - **Resumo diário:** os pagamentos lançados no dia (comprovante e chat), com as marcas de correção e de valor diferente do saldo. Dia sem lançamento não gera e-mail. Fuso e horário na configuração do cliente (Campo Grande).
@@ -47,6 +47,10 @@ Lista na Central (só gestor) com os pagamentos lançados: quando, quem lançou,
 - Destinatários no cofre de segredos do cliente, nunca na configuração versionada.
 - Falha de envio não impede a leitura nem o lançamento, e é registrada na auditoria sem dados pessoais. O resumo não é enviado duas vezes no mesmo dia.
 - Testes não enviam e-mail real.
+
+Operação: destinatários no segredo `avisos_email_destinatarios` do cliente (separados por vírgula, sem queda para segredo global); horário e fuso em `comprovantes_pagamento.horario_resumo_diario` (padrão 19:00) e `comprovantes_pagamento.fuso` (padrão America/Campo_Grande). `BRM_ROTINAS=off` desliga o resumo.
+
+Limites: o resumo só roda no servidor HTTP; lançamento feito depois do horário não entra em nenhum resumo; o dia é marcado antes do envio, então falha de envio não é repetida; aviso de leitura na fila se perde se o processo for morto; leitura simulada leva uma linha dizendo que os dados são fictícios.
 
 ## Dados e privacidade
 

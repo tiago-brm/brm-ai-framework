@@ -11,6 +11,7 @@ from pathlib import Path
 from mcp_engine.core.executor import ExecucaoFalhou
 from mcp_engine.modules import BaseModule, ModuleError, ModuleHost
 from mcp_engine.modules.agenda.agendamento import handler_agendar_paciente
+from mcp_engine.modules.agenda.aviso_gestor import AvisoGestor
 from mcp_engine.modules.agenda.bonus import (
     tipo_consultar_bonus,
     tipo_definir_aptidao_bonus,
@@ -90,7 +91,9 @@ class AgendaModule(BaseModule):
         host.registrar_tipo_acao(tipo_emitir_contrato(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_atualizar_status(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_registrar_pagamento(host, self.abrir_provider))
-        host.registrar_tipo_acao(tipo_registrar_comprovante(host, self.abrir_provider))
+        aviso = AvisoGestor(host)
+        host.registrar_rotina("resumo_pagamentos", aviso.resumo_diario)
+        host.registrar_tipo_acao(tipo_registrar_comprovante(host, self.abrir_provider, aviso))
         host.registrar_tipo_acao(tipo_confirmar_pagamento(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_isentar_cobranca(host, self.abrir_provider))
         host.registrar_tipo_acao(tipo_emitir_recibo(host, self.abrir_provider))

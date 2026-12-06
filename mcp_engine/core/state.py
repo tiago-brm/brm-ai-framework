@@ -45,6 +45,9 @@ class StateStore:
 
         StateBase.metadata.create_all(self.engine)
         with self.engine.begin() as con:
+            acoes = {r[1] for r in con.exec_driver_sql("PRAGMA table_info(acao)")}
+            if "confirmado_nome" not in acoes:
+                con.exec_driver_sql("ALTER TABLE acao ADD COLUMN confirmado_nome VARCHAR")
             colunas = {r[1] for r in con.exec_driver_sql("PRAGMA table_info(atributos_usuario)")}
             if "nome" not in colunas:
                 con.exec_driver_sql("ALTER TABLE atributos_usuario ADD COLUMN nome VARCHAR")
@@ -254,6 +257,7 @@ class AcaoRow(StateBase):
     resultado: Mapped[str | None] = mapped_column(Text, default=None)
     motivo: Mapped[str | None] = mapped_column(default=None)
     concluida_em: Mapped[datetime | None] = mapped_column(default=None)
+    confirmado_nome: Mapped[str | None] = mapped_column(default=None)
 
 
 class ComprovantePagamentoRow(StateBase):

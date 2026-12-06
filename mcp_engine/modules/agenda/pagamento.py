@@ -40,6 +40,7 @@ FORMAS = {
 }
 ROTULOS = {"CASH": "dinheiro", "PIX": "Pix", "CARD": "cartão", "TRANSFER": "transferência"}
 MAX_CENTAVOS = 1_000_000_00
+SEM_NOME = "Paciente da Agenda"
 
 
 class RegistrarPagamentoArgs(BaseModel):
@@ -257,7 +258,8 @@ def tipo_registrar_pagamento(
             {
                 "quando": f["quando"],
                 "lancado_por": f["lancado_por"],
-                "paciente": f["argumentos"].get("paciente") or "Paciente da Agenda",
+                "lancado_por_nome": f.get("lancado_por_nome"),
+                "paciente": f["argumentos"].get("paciente") or SEM_NOME,
                 "valor": f["argumentos"].get("valor"),
                 "forma": f["argumentos"].get("forma"),
                 "origem": "chat",

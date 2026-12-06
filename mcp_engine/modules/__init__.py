@@ -142,6 +142,7 @@ class ModuleHost:
     vault_root: Path | None = None
     reindex_vault: Callable[[], int] | None = None
     client_config: Any = None
+    leitor_lancamentos: Callable[[], list[dict[str, Any]]] | None = None
 
     def module_api(self, nome: str) -> Any:
         """API pública de outro módulo habilitado no mesmo cliente (nunca o banco dele)."""
@@ -200,6 +201,16 @@ class ModuleHost:
         if not _NAME.match(nome) or chave in self.extensoes.verificacoes:
             raise ModuleError(f"verificação inválida ou duplicada: {chave!r}")
         self.extensoes.verificacoes[chave] = fn
+
+    def registrar_rotina(self, nome: str, fn: Callable[[], None]) -> None:
+        """Registra uma rotina periódica, chamada pelo servidor HTTP cerca de uma vez por
+        minuto. Ela mesma decide se está na hora."""
+        if self.extensoes is None:
+            return
+        chave = f"{self.module}.{nome}"
+        if not _NAME.match(nome) or chave in self.extensoes.rotinas:
+            raise ModuleError(f"rotina inválida ou duplicada: {chave!r}")
+        self.extensoes.rotinas[chave] = fn
 
     def operacoes_agregadas(self) -> dict[str, Any] | None:
         """Contagem de operações por estado e por skill, sem argumentos (somente leitura)."""
@@ -407,6 +418,7 @@ def install_modules(
     vault_root: Path | None = None,
     reindex_vault: Callable[[], int] | None = None,
     client_config: Any = None,
+    leitor_lancamentos: Callable[[], list[dict[str, Any]]] | None = None,
 ) -> dict[str, Callable[..., dict[str, Any]]]:
     tools: dict[str, Callable[..., dict[str, Any]]] = {}
     for name, module in modules.items():
@@ -425,6 +437,7 @@ def install_modules(
             leitor_documentos=leitor_documentos,
             vault_root=vault_root,
             reindex_vault=reindex_vault,
+            leitor_lancamentos=leitor_lancamentos,
         )
         if module.migrations:
             _migrate(host, module.migrations)

@@ -67,18 +67,33 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
     # registro de tools para os dois transportes (ver spec 010).
     mcp_server = build_server(engine)
 
+    async def rodar_rotinas(parar: asyncio.Event) -> None:
+        while not parar.is_set():
+            for nome, rotina in engine.extensoes.rotinas.items():
+                try:
+                    await asyncio.to_thread(rotina)
+                except Exception:
+                    logger.exception("falha na rotina %s", nome)
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(parar.wait(), timeout=60)
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
         parar = asyncio.Event()
         agendador = None
         if engine.gatilhos.habilitado and os.getenv("BRM_GATILHOS", "on").lower() != "off":
             agendador = asyncio.create_task(engine.gatilhos.rodar(parar=parar))
+        rotinas = None
+        if engine.extensoes.rotinas and os.getenv("BRM_ROTINAS", "on").lower() != "off":
+            rotinas = asyncio.create_task(rodar_rotinas(parar))
         try:
             yield
         finally:
             parar.set()
             if agendador is not None:
                 await agendador
+            if rotinas is not None:
+                await rotinas
 
     # Aquece o índice do vault no startup: a primeira indexação carrega o modelo
     # de embeddings e, sem isso, o primeiro pedido do painel demora vários segundos.

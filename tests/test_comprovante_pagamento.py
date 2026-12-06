@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import shutil
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
+from mcp_engine.core import email_sender
 from mcp_engine.core.acoes import AcaoErro
 from mcp_engine.core.auth import Role, UserProfile, current_user_var, set_current_user
 from mcp_engine.core.identidade import Identidade
 from mcp_engine.core.mcp_server import BRMEngine
-from mcp_engine.modules.agenda import MODULE
+from mcp_engine.modules.agenda import MODULE, aviso_gestor
 from mcp_engine.modules.agenda.comprovante import _favorecido_aprovado
 from mcp_engine.modules.agenda.fake import FakeAgendaProvider
 from mcp_engine.modules.agenda.provider import Cliente
@@ -107,3 +110,77 @@ def test_lista_do_gestor_inclui_comprovante_sem_dados_bancarios(engine) -> None:
 def test_favorecido_confere_pelo_cnpj_ou_pelo_nome(lido, aceito):
     aprovados = ("Clínica Teste 00.000.000/0001-00",)
     assert _favorecido_aprovado(lido, aprovados) is aceito
+
+
+class FilaSincrona:
+    def submit(self, fn, *args):
+        fn(*args)
+
+
+@pytest.fixture
+def enviados(monkeypatch) -> list[tuple[str, str, str]]:
+    caixa: list[tuple[str, str, str]] = []
+    monkeypatch.setenv(
+        "BRM_SECRET_CLINICA_PILOTO_AVISOS_EMAIL_DESTINATARIOS", "a@cli.test, b@cli.test"
+    )
+    monkeypatch.setattr(aviso_gestor, "_fila", FilaSincrona())
+    monkeypatch.setattr(email_sender, "email_configured", lambda: True)
+    monkeypatch.setattr(email_sender, "send_email", lambda *a: caixa.append(a))
+    return caixa
+
+
+def anexar(engine: BRMEngine, conteudo: bytes = PNG_FICTICIO) -> str:
+    acao = criar(engine)
+    engine.acoes.receber_arquivo(SEC, acao, conteudo, "ficticio.png")
+    return acao
+
+
+def test_email_por_leitura_so_leva_iniciais(engine, enviados) -> None:
+    engine.acoes.atributos.definir_nome("local", SEC.id, "Secretária Teste", por=GESTOR.id)
+    anexar(engine)
+    destinatario, assunto, corpo = enviados[0]
+    assert len(enviados) == 2 and destinatario == "a@cli.test"
+    assert assunto == "Comprovante lido: R$ 150,00 (Pix) - apto a lançar"
+    assert "Paciente: M. S." in corpo and "Anexado por: Secretária Teste, " in corpo
+    assert not any(t in corpo for t in ("Maria", "Silva", "00.000.000", "Demonstração"))
+
+    with pytest.raises(AcaoErro):
+        anexar(engine, b"nao e imagem")
+    assert enviados[-1][1] == "Comprovante lido: não identificado - recusado"
+
+
+def test_resumo_diario_sai_uma_vez_mesmo_com_reinicio(
+    engine, enviados, monkeypatch, tmp_path
+) -> None:
+    engine.acoes.confirmar(SEC, anexar(engine), PIN)
+    enviados.clear()
+    local = datetime.now(ZoneInfo("America/Campo_Grande")).replace(hour=23, minute=59)
+    monkeypatch.setattr(aviso_gestor, "_agora", lambda: local)
+    engine.extensoes.rotinas["agenda.resumo_pagamentos"]()
+    reiniciado = BRMEngine("clinica-piloto", tmp_path / "clients", tmp_path / "data")
+    reiniciado.extensoes.rotinas["agenda.resumo_pagamentos"]()
+    assert len(enviados) == 2
+    _, assunto, corpo = enviados[0]
+    assert assunto == f"Resumo dos pagamentos lançados em {local:%d/%m/%Y}"
+    assert corpo.startswith("1 lançamento, total R$ 150,00\n\n")
+    assert "  M. S.  R$ 150,00  Pix  comprovante  sec@cli.test" in corpo
+    assert "Maria" not in corpo
+
+
+def test_lancamento_depois_do_horario_entra_no_resumo_seguinte(
+    engine, enviados, monkeypatch
+) -> None:
+    agora = datetime.now(ZoneInfo("America/Campo_Grande")).replace(hour=23, minute=59)
+    monkeypatch.setattr(aviso_gestor, "_agora", lambda: agora - timedelta(days=1))
+    engine.extensoes.rotinas["agenda.resumo_pagamentos"]()
+    engine.acoes.confirmar(SEC, anexar(engine), PIN)
+    enviados.clear()
+    monkeypatch.setattr(aviso_gestor, "_agora", lambda: agora + timedelta(days=1))
+    engine.extensoes.rotinas["agenda.resumo_pagamentos"]()
+    assert enviados[0][2].startswith("1 lançamento, total R$ 150,00")
+
+
+def test_sem_destinatarios_nada_e_enviado(engine, enviados, monkeypatch) -> None:
+    monkeypatch.delenv("BRM_SECRET_CLINICA_PILOTO_AVISOS_EMAIL_DESTINATARIOS")
+    anexar(engine)
+    assert enviados == []
