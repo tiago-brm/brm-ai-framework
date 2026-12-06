@@ -1812,7 +1812,12 @@ def _server_instructions(engine: BRMEngine) -> str:
     return " ".join(lines)
 
 
-def build_server(engine: BRMEngine) -> RBACFastMCP:
+def build_server(
+    engine: BRMEngine,
+    *,
+    streamable_http_path: str = "/mcp",
+    transport_security: Any | None = None,
+) -> RBACFastMCP:
     server = RBACFastMCP(
         "brm-engine",
         instructions=_server_instructions(engine),
@@ -1820,6 +1825,8 @@ def build_server(engine: BRMEngine) -> RBACFastMCP:
         client_id=engine.client_id,
         user_store=engine.user_store,
         rbac_default=engine.rbac_default,
+        streamable_http_path=streamable_http_path,
+        transport_security=transport_security,
     )
 
     @server.tool()

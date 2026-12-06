@@ -44,6 +44,13 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
   CMD ["python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=8).status == 200 else 1)"]
 CMD ["uvicorn", "mcp_engine.core.http_app:app", "--host", "0.0.0.0", "--port", "8000"]
 
+FROM runtime AS seed
+USER root
+ARG CLIENT_ID=example
+COPY clients/${CLIENT_ID} /seed/clients/${CLIENT_ID}
+RUN chown -R brm:brm /seed
+ENTRYPOINT ["python", "/app/scripts/semear_cliente.py"]
+
 FROM runtime AS backup
 USER root
 RUN apt-get update \

@@ -8,16 +8,20 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
 
 from audit.sink import FileSystemAuditSink
 from mcp_engine.core.auth import (
     Role,
     UserProfile,
     current_user_var,
+    get_current_user,
     is_tool_allowed,
     set_current_user,
 )
-from mcp_engine.core.http_app import create_app
+from mcp_engine.core.http_app import _transport_security, create_app
 from mcp_engine.core.mcp_server import BRMEngine, build_server
 from mcp_engine.core.models import AuditDecision, AuditEvent
 from mcp_engine.core.user_store import SQLUserStore, hash_token
@@ -269,6 +273,17 @@ class TestRequestDlp:
 
 
 class TestHttpSurface:
+    def test_mcp_transport_uses_public_origin_or_localhost(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("BRM_PUBLIC_ORIGIN", raising=False)
+        local = _transport_security()
+        assert "localhost:*" in local.allowed_hosts
+        monkeypatch.setenv("BRM_PUBLIC_ORIGIN", "https://assistente.brmsolutions.com.br")
+        remoto = _transport_security()
+        assert remoto.allowed_hosts == ["assistente.brmsolutions.com.br"]
+        assert remoto.allowed_origins == ["https://assistente.brmsolutions.com.br"]
+
     def test_cors_only_allows_configured_origins(self, engine: BRMEngine) -> None:
         client = TestClient(create_app(engine=engine))
         ok = client.options(
@@ -297,6 +312,77 @@ class TestHttpSurface:
     def test_sse_requires_a_credential(self, engine: BRMEngine) -> None:
         client = TestClient(create_app(engine=engine))
         assert client.get("/sse").status_code == 401
+
+    def test_streamable_http_isola_identidade_por_chave(self, engine: BRMEngine) -> None:
+        app = create_app(engine=engine)
+        engine.user_store.create_user("canal-um", Role.VIEWER, "chave-um")
+        engine.user_store.create_user("canal-dois", Role.VIEWER, "chave-dois")
+
+        @app.state.mcp_server.tool()
+        def identidade_da_tool() -> dict[str, str]:
+            return {"identity": get_current_user().identity}
+
+        engine.user_store.set_permission(Role.VIEWER, "identidade_da_tool", True)
+
+        async def chamar(chave: str) -> dict[str, str]:
+            transporte = ASGITransport(app=app)
+            async with AsyncClient(
+                transport=transporte,
+                base_url="http://localhost",
+                headers={"Authorization": f"Bearer {chave}"},
+            ) as cliente:
+                async with streamable_http_client(
+                    "http://localhost/mcp", http_client=cliente
+                ) as streams:
+                    leitura, escrita, _ = streams
+                    async with ClientSession(leitura, escrita) as sessao:
+                        await sessao.initialize()
+                        resposta = await sessao.call_tool("identidade_da_tool", {})
+            return json.loads(resposta.content[0].text)
+
+        async def sessao_alheia() -> int:
+            transporte = ASGITransport(app=app)
+            async with AsyncClient(
+                transport=transporte,
+                base_url="http://localhost",
+                headers={"Authorization": "Bearer chave-um"},
+            ) as dono:
+                async with streamable_http_client(
+                    "http://localhost/mcp", http_client=dono
+                ) as (leitura, escrita, id_da_sessao):
+                    async with ClientSession(leitura, escrita) as sessao:
+                        await sessao.initialize()
+                        resposta = await dono.post(
+                            "/mcp",
+                            json={"jsonrpc": "2.0", "id": 99, "method": "tools/list"},
+                            headers={
+                                "Authorization": "Bearer chave-dois",
+                                "Accept": "application/json, text/event-stream",
+                                "mcp-session-id": id_da_sessao(),
+                            },
+                        )
+            return resposta.status_code
+
+        async def cenario() -> tuple[dict[str, str], dict[str, str], int, int, int]:
+            async with app.router.lifespan_context(app):
+                primeira = await chamar("chave-um")
+                segunda = await chamar("chave-dois")
+                transporte = ASGITransport(app=app)
+                async with AsyncClient(
+                    transport=transporte, base_url="http://localhost"
+                ) as cliente:
+                    ausente = await cliente.post("/mcp", json={})
+                    invalida = await cliente.post(
+                        "/mcp", json={}, headers={"Authorization": "Bearer invalida"}
+                    )
+                alheia = await sessao_alheia()
+            return primeira, segunda, ausente.status_code, invalida.status_code, alheia
+
+        primeira, segunda, ausente, invalida, alheia = asyncio.run(cenario())
+        assert primeira == {"identity": "canal-um"}
+        assert segunda == {"identity": "canal-dois"}
+        assert (ausente, invalida) == (401, 401)
+        assert alheia in (401, 403, 404)
 
 
 class TestTokenRotationTool:

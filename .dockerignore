@@ -6,6 +6,13 @@
 secrets/
 data/
 clients/
+!clients/
+!clients/*/
+!clients/*/config/
+!clients/*/config/**
+!clients/*/vault/
+!clients/*/vault/_modelos/
+!clients/*/vault/_modelos/**
 backups/
 graphify-out/
 **/__pycache__

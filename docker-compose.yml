@@ -1,4 +1,4 @@
-name: brm
+name: brm-assistente
 
 x-seguranca: &seguranca
   restart: unless-stopped
@@ -8,6 +8,21 @@ x-seguranca: &seguranca
     - ALL
 
 services:
+  semear:
+    <<: *seguranca
+    restart: "no"
+    build:
+      context: .
+      target: seed
+      args:
+        CLIENT_ID: ${CLIENT_ID:-example}
+    image: brm-seed:${BRM_VERSION:-dev}-${CLIENT_ID:-example}
+    user: "0:0"
+    environment:
+      CLIENT_ID: ${CLIENT_ID:-example}
+    volumes:
+      - brm_cliente:/app/clients
+
   engine:
     <<: *seguranca
     build:
@@ -19,18 +34,22 @@ services:
       CONFIG_ROOT: /app/clients
       DATA_ROOT: /data
       BRM_DATA_DIR: /data
+      BRM_PUBLIC_ORIGIN: ${BRM_PUBLIC_ORIGIN:-}
+    # Segredos (BRM_SECRET_<CLIENTE>_<NOME>) e e-mail: variáveis definidas no EasyPanel.
     env_file:
       - path: .env
         required: false
-    ports:
-      - "127.0.0.1:${ENGINE_PORT:-8000}:8000"
+    expose:
+      - "8000"
     volumes:
       - brm_data:/data
-      - ./clients/${CLIENT_ID:-example}/config:/app/clients/${CLIENT_ID:-example}/config:ro
-      - ./clients/${CLIENT_ID:-example}/vault:/app/clients/${CLIENT_ID:-example}/vault
+      - brm_cliente:/app/clients
     read_only: true
     tmpfs:
       - /tmp
+    depends_on:
+      semear:
+        condition: service_completed_successfully
     deploy:
       resources:
         limits:
@@ -42,8 +61,8 @@ services:
       context: .
       target: dashboard
     image: brm-dashboard:${BRM_VERSION:-dev}
-    ports:
-      - "127.0.0.1:${DASHBOARD_PORT:-8080}:8080"
+    expose:
+      - "8080"
     read_only: true
     tmpfs:
       - /tmp
@@ -51,22 +70,18 @@ services:
       engine:
         condition: service_healthy
 
-  silverbullet:
+  roteador:
     <<: *seguranca
-    profiles: ["editor"]
-    image: ghcr.io/silverbulletmd/silverbullet:2.12.0-slim
-    environment:
-      SB_USER: ${SB_USER:-defina-SB_USER-no-env}
-      SB_HOSTNAME: 0.0.0.0
-      SB_PORT: "3000"
+    image: caddy:2.10-alpine
     cap_add:
-      - SETUID
-      - SETGID
-      - CHOWN
-    ports:
-      - "127.0.0.1:${EDITOR_PORT:-3000}:3000"
+      - NET_BIND_SERVICE
+    expose:
+      - "80"
     volumes:
-      - ./clients/${CLIENT_ID:-example}/vault:/data
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - engine
+      - dashboard
 
   backup:
     <<: *seguranca
@@ -79,7 +94,7 @@ services:
     environment:
       CLIENT_ID: ${CLIENT_ID:-example}
       DATA_ROOT: /data
-      VAULT_DIR: /vault
+      VAULT_DIR: /cliente/${CLIENT_ID:-example}/vault
       BACKUP_DIR: /backups
       SEGUNDO_DESTINO: ${BACKUP_SEGUNDO_DESTINO:+1}
       BRM_BACKUP_AGE_RECIPIENT: ${BRM_BACKUP_AGE_RECIPIENT:-}
@@ -87,31 +102,13 @@ services:
     tmpfs:
       - /tmp
     volumes:
-      - brm_data:/data
-      - ./clients/${CLIENT_ID:-example}/vault:/vault:ro
+      - brm_data:/data:ro
+      - brm_cliente:/cliente:ro
       - ${BACKUP_DIR:-./backups}:/backups
       - ${BACKUP_SEGUNDO_DESTINO:-./backups/segundo-disco}:/backups2
 
-  proxy:
-    <<: *seguranca
-    profiles: ["remoto"]
-    image: caddy:2.10-alpine
-    cap_add:
-      - NET_BIND_SERVICE
-    environment:
-      BRM_DOMINIO: ${BRM_DOMINIO:-dominio.invalido}
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - engine
-      - dashboard
-
 volumes:
   brm_data:
-  caddy_data:
-  caddy_config:
+    name: brm_data
+  brm_cliente:
+    name: brm_cliente

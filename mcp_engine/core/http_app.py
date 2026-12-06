@@ -1,4 +1,4 @@
-"""Entry point remoto (SSE via FastAPI) do BRM Engine.
+"""Entry point remoto (SSE e Streamable HTTP via FastAPI) do BRM Engine.
 
 --- Modo SSE/HTTP (remoto) -------------------------------------------------
 Ao contrário do modo stdio (mcp_engine/core/mcp_server.py::main — um
@@ -7,15 +7,10 @@ processo atende N conexões concorrentes, cada uma potencialmente de um
 usuário diferente. Por isso a identidade é resolvida A CADA REQUEST, pelo
 middleware abaixo, nunca uma vez só no import do módulo.
 
-A conexão MCP em si é `GET /sse` — uma requisição HTTP de longa duração
-que abre o event stream; mensagens JSON-RPC (tools/list, tools/call) chegam
-depois via `POST /messages/?session_id=...` e são processadas dentro da
-task da conexão original. O middleware roda em toda requisição que passa
-pela app (incluindo o `GET /sse` inicial), lê o header `Authorization` e
-popula o `ContextVar` de identidade (mcp_engine.core.auth) só para a
-duração daquele request — o que, para o handshake do `GET /sse`, cobre a
-sessão inteira, já que `contextvars` propaga para as tasks filhas que
-processam as mensagens seguintes.
+A conexão MCP pode usar `GET /sse` com mensagens em `/messages/`, ou
+`/mcp` pelo transporte Streamable HTTP. A identidade é resolvida em toda
+requisição e, ao abrir uma sessão Streamable, é herdada pela tarefa do
+servidor da sessão.
 
 Como rodar:
     CLIENT_ID=example CONFIG_ROOT=clients DATA_ROOT=data \\
@@ -41,6 +36,9 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
+from mcp.server.auth.provider import AccessToken
+from mcp.server.transport_security import TransportSecuritySettings
 
 from mcp_engine.core.acoes_router import build_acoes_router
 from mcp_engine.core.api_router import build_api_router
@@ -58,6 +56,35 @@ from mcp_engine.core.mcp_server import BRMEngine, build_server
 logger = logging.getLogger(__name__)
 
 
+def _transport_security() -> TransportSecuritySettings:
+    origin = os.getenv("BRM_PUBLIC_ORIGIN", "").strip().rstrip("/")
+    if not origin:
+        return TransportSecuritySettings(
+            allowed_hosts=[
+                "localhost",
+                "localhost:*",
+                "127.0.0.1",
+                "127.0.0.1:*",
+                "[::1]",
+                "[::1]:*",
+            ],
+            allowed_origins=[
+                "http://localhost",
+                "http://localhost:*",
+                "http://127.0.0.1",
+                "http://127.0.0.1:*",
+                "http://[::1]",
+                "http://[::1]:*",
+            ],
+        )
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit(origin)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.path not in {"", "/"}:
+        raise ValueError("BRM_PUBLIC_ORIGIN deve ser uma origem HTTP(S), sem caminho")
+    return TransportSecuritySettings(allowed_hosts=[parsed.netloc], allowed_origins=[origin])
+
+
 def create_app(engine: BRMEngine | None = None) -> FastAPI:
     engine = engine or BRMEngine(
         client_id=os.getenv("CLIENT_ID", "example"),
@@ -66,7 +93,12 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
     )
     # build_server() é a mesma função usada pelo modo stdio — único ponto de
     # registro de tools para os dois transportes (ver spec 010).
-    mcp_server = build_server(engine)
+    mcp_server = build_server(
+        engine,
+        streamable_http_path="/mcp",
+        transport_security=_transport_security(),
+    )
+    streamable_app = mcp_server.streamable_http_app()
     marca = MarcaClienteStore(engine._data_root, engine.client_id)
 
     async def rodar_rotinas(parar: asyncio.Event) -> None:
@@ -88,14 +120,15 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
         rotinas = None
         if engine.extensoes.rotinas and os.getenv("BRM_ROTINAS", "on").lower() != "off":
             rotinas = asyncio.create_task(rodar_rotinas(parar))
-        try:
-            yield
-        finally:
-            parar.set()
-            if agendador is not None:
-                await agendador
-            if rotinas is not None:
-                await rotinas
+        async with mcp_server.session_manager.run():
+            try:
+                yield
+            finally:
+                parar.set()
+                if agendador is not None:
+                    await agendador
+                if rotinas is not None:
+                    await rotinas
 
     # Aquece o índice do vault no startup: a primeira indexação carrega o modelo
     # de embeddings e, sem isso, o primeiro pedido do painel demora vários segundos.
@@ -105,6 +138,7 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
         pass
 
     app = FastAPI(title="BRM Engine (remoto)", lifespan=lifespan)
+    app.state.mcp_server = mcp_server
 
     @app.middleware("http")
     async def identity_middleware(request: Request, call_next):
@@ -128,6 +162,15 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
                 return JSONResponse({"detail": "credencial ausente ou inválida"}, status_code=401)
             token = set_current_user(identidade.perfil if identidade else ANONYMOUS_PROFILE)
             ident_token = set_identidade(identidade) if identidade else None
+            if identidade is not None and request.url.path == "/mcp":
+                request.scope["user"] = AuthenticatedUser(
+                    AccessToken(
+                        token=identidade.id,
+                        client_id=identidade.provedor,
+                        subject=identidade.perfil.identity,
+                        scopes=[],
+                    )
+                )
             try:
                 return await call_next(request)
             finally:
@@ -199,6 +242,7 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
     app.include_router(build_acoes_router(engine), prefix="/api/central")
     app.include_router(build_api_router(engine, mcp_server), prefix="/api")
 
+    app.router.routes.extend(streamable_app.routes)
     app.mount("/", mcp_server.sse_app())
     return app
 

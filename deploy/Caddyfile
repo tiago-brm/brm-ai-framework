@@ -1,7 +1,7 @@
-{$BRM_DOMINIO} {
+:80 {
 	encode zstd gzip
 
-	@engine path /api/* /sse /messages/* /health
+	@engine path /api/* /mcp /mcp/* /sse /messages/* /health
 	handle @engine {
 		reverse_proxy engine:8000
 	}
