@@ -18,7 +18,7 @@ Status: planejada (2026-12-05), começa depois do agendamento pelo chat e dos e-
 
 ## Abrangência
 
-Todas as telas do painel e da Central: acesso, PIN, ações, anexo de comprovante, lista de lançamentos, administração, estados vazios, de erro e de carregamento. Responsivo (a secretária pode usar o celular) e acessível.
+Todas as telas do painel e da Central: acesso, PIN, ações, anexo de comprovante, lista de lançamentos, administração, estados vazios, de erro e de carregamento. Responsivo e acessível. **A Central de Ações precisa ser completamente utilizável no celular** (regra permanente, em `CLAUDE.md`): coluna única, campos de 16 px ou mais, toques de 44 px ou mais, botões em largura total, tabelas empilhadas, anexo pelo seletor do aparelho.
 
 ## Logo do cliente
 

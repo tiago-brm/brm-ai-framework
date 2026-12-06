@@ -443,7 +443,7 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
                         />
                         <button
                           type="button"
-                          className="btn btn-secondary"
+                          className="btn btn-secondary btn-bloco"
                           disabled={!arquivo || enviando}
                           onClick={() => void enviarComprovante()}
                         >
@@ -459,7 +459,7 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
                     )}
 
                     {item.dados.campos && (
-                      <table className="data-table">
+                      <table className="data-table data-table-empilhada">
                         <tbody>
                           {item.dados.campos.map((c) => (
                             <tr key={c.campo}>
@@ -535,7 +535,7 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-2">
+                <div className="acao-botoes flex flex-wrap gap-2">
                   {acao.itens.length > 0 && (
                     <button
                       type="button"
@@ -597,16 +597,16 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
       {eu && (eu.papel === "admin" || eu.papel === "super_admin") && pagamentos.length > 0 && (
         <Card title="Pagamentos lançados">
           <div className="card-body overflow-x-auto">
-            <table className="data-table">
+            <table className="data-table data-table-empilhada">
               <thead>
                 <tr><th>Quando</th><th>Lançado por</th><th>Paciente</th><th>Valor</th><th>Forma</th><th>Origem</th><th>Marcas</th></tr>
               </thead>
               <tbody>
                 {pagamentos.map((p, indice) => (
                   <tr key={`${p.quando}-${indice}`}>
-                    <td>{formatarHora(p.quando)}</td><td>{p.lancado_por || "—"}</td><td>{p.paciente || "—"}</td><td>{p.valor}</td>
-                    <td>{p.forma}</td><td>{p.origem}</td>
-                    <td>{[p.valor_corrigido && "valor corrigido", p.data_corrigida && "data corrigida", p.valor_diferente_saldo && "saldo diferente"].filter(Boolean).join(", ") || "—"}</td>
+                    <td data-label="Quando">{formatarHora(p.quando)}</td><td data-label="Lançado por">{p.lancado_por || "—"}</td><td data-label="Paciente">{p.paciente || "—"}</td><td data-label="Valor">{p.valor}</td>
+                    <td data-label="Forma">{p.forma}</td><td data-label="Origem">{p.origem}</td>
+                    <td data-label="Marcas">{[p.valor_corrigido && "valor corrigido", p.data_corrigida && "data corrigida", p.valor_diferente_saldo && "saldo diferente"].filter(Boolean).join(", ") || "—"}</td>
                   </tr>
                 ))}
               </tbody>
