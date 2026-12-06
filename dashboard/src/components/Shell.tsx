@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   BookOpen,
   ImageUp,
+  PlugZap,
   Eye,
   Grid3x3,
   LayoutDashboard,
@@ -46,6 +47,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Administração",
     items: [
+      { path: "/conexoes", label: "Conexões", icon: PlugZap },
       { path: "/usuarios", label: "Usuários", icon: Users },
       { path: "/marca", label: "Marca do cliente", icon: ImageUp },
     ],

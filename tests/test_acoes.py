@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from base64 import b64encode
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -596,6 +597,34 @@ class TestAPI:
         assert ana["nome"] == "Ana Souza" and ana["papel"] == "viewer" and ana["pin_definido"]
         with pytest.raises(ValueError):
             amb.acoes.atributos.definir_nome("local", SEC.id, "x", por="teste")
+
+    def test_conexoes_exigem_gestor_pin_e_nunca_expoem_segredo(
+        self, amb, client, monkeypatch
+    ) -> None:
+        from mcp_engine.modules.agenda import MODULE
+
+        amb._modules = {"agenda": MODULE}
+        monkeypatch.setenv("BRM_CHAVE_MESTRA", b64encode(b"x" * 32).decode("ascii"))
+        viewer = {"Authorization": "Bearer tok-sec"}
+        gestor = {"Authorization": "Bearer tok-gestor"}
+        assert client.get("/api/central/conexoes", headers=viewer).status_code == 403
+        assert client.put(
+            "/api/central/conexoes/agenda_api_key",
+            headers=gestor,
+            json={"valor": "segredo-de-teste", "pin": "0000"},
+        ).status_code == 401
+        salva = client.put(
+            "/api/central/conexoes/agenda_api_key",
+            headers=gestor,
+            json={"valor": "segredo-de-teste", "pin": PIN_GESTOR},
+        )
+        assert salva.json() == {"configurado": True}
+        resposta = client.get("/api/central/conexoes", headers=gestor)
+        assert "segredo-de-teste" not in resposta.text
+        chave = next(c for c in resposta.json()["conexoes"] if c["nome"] == "agenda_api_key")
+        assert chave["valor"] == "••••este"
+        auditoria = "\n".join(str(e.details) for e in eventos(amb, "conexao:"))
+        assert "segredo-de-teste" not in auditoria
 
     def test_cancelar(self, amb, client) -> None:
         r = criar(amb)

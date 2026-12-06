@@ -108,8 +108,20 @@ class BaseModule:
     def install(self, host: ModuleHost) -> None:
         return None
 
+    def conexoes_editaveis(self) -> tuple[ConexaoEditavel, ...]:
+        return ()
+
     def module_api(self, host: ModuleHost) -> Any:
         raise ModuleError(f"módulo {self.name!r} não expõe API para outros módulos")
+
+
+@dataclass(frozen=True)
+class ConexaoEditavel:
+    nome: str
+    rotulo: str
+    tipo: str
+    papel_minimo: str
+    dica: str = ""
 
 
 class NamespacedHandlers:
@@ -143,6 +155,7 @@ class ModuleHost:
     reindex_vault: Callable[[], int] | None = None
     client_config: Any = None
     leitor_lancamentos: Callable[[], list[dict[str, Any]]] | None = None
+    url_publica: Callable[[str], str] | None = None
 
     def module_api(self, nome: str) -> Any:
         """API pública de outro módulo habilitado no mesmo cliente (nunca o banco dele)."""
@@ -419,6 +432,7 @@ def install_modules(
     reindex_vault: Callable[[], int] | None = None,
     client_config: Any = None,
     leitor_lancamentos: Callable[[], list[dict[str, Any]]] | None = None,
+    url_publica: Callable[[str], str] | None = None,
 ) -> dict[str, Callable[..., dict[str, Any]]]:
     tools: dict[str, Callable[..., dict[str, Any]]] = {}
     for name, module in modules.items():
@@ -438,6 +452,7 @@ def install_modules(
             vault_root=vault_root,
             reindex_vault=reindex_vault,
             leitor_lancamentos=leitor_lancamentos,
+            url_publica=url_publica,
         )
         if module.migrations:
             _migrate(host, module.migrations)

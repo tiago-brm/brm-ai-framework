@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 
+from mcp_engine.core.cofre_cliente import CofreCliente
 from mcp_engine.core.models import HttpMethod, SkillDefinition
 
 EVENTOS_CHAVE = "_eventos"
@@ -117,14 +118,28 @@ class SecretStore:
     (`BRM_SECRET_<CLIENTE>_<NOME>` e `<dir>/<cliente>/<nome>`) e só depois o global
     (`BRM_SECRET_<NOME>` e `<dir>/<nome>`)."""
 
-    def __init__(self, secrets_dir: Path | None = None, client_id: str | None = None) -> None:
+    def __init__(
+        self,
+        secrets_dir: Path | None = None,
+        client_id: str | None = None,
+        data_root: Path | None = None,
+    ) -> None:
         self._dir = Path(secrets_dir or os.getenv("BRM_SECRETS_DIR", "/run/secrets"))
         if client_id is not None and not _SECRET_NAME.fullmatch(client_id):
             raise ValueError(f"client_id inválido para segredos: {client_id!r}")
         self._client_id = client_id
+        self._data_root = Path(data_root or os.getenv("DATA_ROOT", "data"))
 
-    def for_client(self, client_id: str) -> SecretStore:
-        return SecretStore(self._dir, client_id)
+    def for_client(self, client_id: str, data_root: Path | None = None) -> SecretStore:
+        return SecretStore(self._dir, client_id, data_root or self._data_root)
+
+    @property
+    def cofre(self) -> CofreCliente | None:
+        return CofreCliente(self._data_root, self._client_id) if self._client_id else None
+
+    def _do_cofre(self, name: str) -> str | None:
+        cofre = self.cofre
+        return cofre.get(name) if cofre is not None else None
 
     @staticmethod
     def _env_key(*parts: str) -> str:
@@ -134,6 +149,9 @@ class SecretStore:
         if not _SECRET_NAME.fullmatch(name):
             raise SecretNotFound(name)
         if self._client_id:
+            valor = self._do_cofre(name)
+            if valor is not None:
+                return valor
             env = os.getenv(self._env_key(self._client_id, name))
             if env:
                 return env
@@ -152,6 +170,9 @@ class SecretStore:
         """Lê somente o segredo escopado ao cliente, sem queda para segredo global."""
         if not self._client_id or not _SECRET_NAME.fullmatch(name):
             raise SecretNotFound(name)
+        valor = self._do_cofre(name)
+        if valor is not None:
+            return valor
         env = os.getenv(self._env_key(self._client_id, name))
         if env:
             return env

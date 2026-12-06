@@ -105,6 +105,16 @@ export type AuditEvent = {
   rule_id: string | null;
 };
 export type MarcaCliente = { nome_exibicao: string | null; logo_light: boolean; logo_dark: boolean };
+export type Conexao = {
+  nome: string;
+  rotulo: string;
+  tipo: "secret" | "url" | "email_list";
+  dica: string;
+  configurado: boolean;
+  valor: string | null;
+  editavel: boolean;
+};
+export type Conexoes = { cofre_disponivel: boolean; conexoes: Conexao[] };
 
 export type SimPerfil = { identity: string; role: string; rotulo: string };
 export type SimParam = { type: string; required: boolean; description: string | null };
@@ -200,4 +210,15 @@ export const api = {
   },
   removerLogoMarca: (variante: "light" | "dark") =>
     centralRequest<MarcaCliente>(`/marca/logo/${variante}`, { method: "DELETE" }),
+  listarConexoes: () => centralRequest<Conexoes>("/conexoes"),
+  salvarConexao: (nome: string, valor: string, pin: string) =>
+    centralRequest<{ configurado: boolean }>(`/conexoes/${encodeURIComponent(nome)}`, {
+      method: "PUT",
+      body: JSON.stringify({ valor, pin }),
+    }),
+  removerConexao: (nome: string, pin: string) =>
+    centralRequest<{ removida: boolean }>(`/conexoes/${encodeURIComponent(nome)}`, {
+      method: "DELETE",
+      body: JSON.stringify({ valor: "remover", pin }),
+    }),
 };

@@ -60,6 +60,7 @@
     .input, select.input, textarea.input { font-size: 1rem; min-height: 2.75rem; }
     .btn { min-height: 2.75rem; } .btn-sm { min-height: 2.5rem; }
     .acao-botoes .btn, .btn-bloco { width: 100%; }
+    .conexoes-acoes .btn { width: 100%; }
     .data-table-empilhada, .data-table-empilhada tbody, .data-table-empilhada tr, .data-table-empilhada th, .data-table-empilhada td { display: block; width: 100% !important; }
     .data-table-empilhada thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .data-table-empilhada tr { padding: .5rem 0; border-bottom: 1px solid var(--border); }

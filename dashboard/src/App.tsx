@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { Shell } from "@/components/Shell";
 import { useHashRoute } from "@/lib/router";
-import { AcaoPage } from "@/pages/Acao";
+import { AcaoPage, CentralConexoesPage } from "@/pages/Acao";
 import { Auditoria } from "@/pages/Auditoria";
 import { Governanca } from "@/pages/Governanca";
 import { Overview } from "@/pages/Overview";
@@ -13,6 +13,7 @@ import { Tools } from "@/pages/Tools";
 import { Usuarios } from "@/pages/Usuarios";
 import { Vault } from "@/pages/Vault";
 import { MarcaCliente } from "@/pages/MarcaCliente";
+import { Conexoes } from "@/pages/Conexoes";
 import { BrandMark, BrmFooter } from "@/components/BrandMark";
 import { useTheme } from "@/lib/theme";
 import {
@@ -34,9 +35,14 @@ function acaoDaUrl(): string | null {
   return achado ? achado[1] : null;
 }
 
+function conexoesDaUrl(): boolean {
+  return window.location.pathname === "/conexoes" || window.location.hash === "#/conexoes";
+}
+
 export default function App() {
   const acaoId = acaoDaUrl();
   if (acaoId) return <AcaoPage acaoId={acaoId} />;
+  if (conexoesDaUrl()) return <CentralConexoesPage />;
   return <Painel />;
 }
 
@@ -194,7 +200,8 @@ function Dashboard({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [path, navigate] = useHashRoute();
 
   let page = <Overview onNavigate={navigate} />;
-  if (path === "/usuarios") page = <Usuarios />;
+  if (path === "/conexoes") page = <Conexoes />;
+  else if (path === "/usuarios") page = <Usuarios />;
   else if (path === "/permissoes") page = <Permissoes />;
   else if (path === "/tools") page = <Tools />;
   else if (path === "/regras") page = <Regras />;

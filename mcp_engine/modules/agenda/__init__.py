@@ -9,7 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from mcp_engine.core.executor import ExecucaoFalhou
-from mcp_engine.modules import BaseModule, ModuleError, ModuleHost
+from mcp_engine.modules import BaseModule, ConexaoEditavel, ModuleError, ModuleHost
 from mcp_engine.modules.agenda.agendamento import handler_agendar_paciente
 from mcp_engine.modules.agenda.aviso_gestor import AvisoGestor
 from mcp_engine.modules.agenda.bonus import (
@@ -42,19 +42,37 @@ __all__ = ["MODULE", "AgendaModule", "executar_sincronizacao"]
 
 
 def provider_http(host: ModuleHost, dominios: tuple[str, ...]) -> HttpAgendaCadastroProvider:
+    link = host.url_publica("/#/conexoes") if host.url_publica else "a tela Conexões"
     try:
         chave = host.secrets.get("agenda_api_key")
         url = host.secrets.get("agenda_base_url")
+        return HttpAgendaCadastroProvider(url, chave, dominios=dominios)
     except ExecucaoFalhou:
         raise AgendaConfigInvalida(
-            "A Agenda não está configurada neste cliente (faltam os segredos agenda_api_key e"
-            " agenda_base_url)."
+            f"A Agenda não está configurada. Abra Conexões: {link}."
         ) from None
-    return HttpAgendaCadastroProvider(url, chave, dominios=dominios)
 
 
 class AgendaModule(BaseModule):
     provider_factory: Callable[[ModuleHost], AgendaProvider] | None = None
+
+    def conexoes_editaveis(self) -> tuple[ConexaoEditavel, ...]:
+        return (
+            ConexaoEditavel(
+                "agenda_base_url", "Endereço da Agenda", "url", "admin", "URL base da Agenda.",
+            ),
+            ConexaoEditavel(
+                "agenda_api_key", "Chave da Agenda", "secret", "admin", "Chave de integração.",
+            ),
+            ConexaoEditavel(
+                "avisos_email_destinatarios", "E-mails para avisos", "email_list", "admin",
+                "Separe os e-mails por vírgula.",
+            ),
+            ConexaoEditavel(
+                "openrouter_api_key", "Chave OpenRouter", "secret", "super_admin",
+                "Credencial BRM usada na manutenção.",
+            ),
+        )
 
     @contextmanager
     def abrir_provider(self, host: ModuleHost) -> Iterator[AgendaProvider]:

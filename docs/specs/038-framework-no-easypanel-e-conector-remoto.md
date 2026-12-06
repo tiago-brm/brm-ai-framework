@@ -22,8 +22,10 @@ Central; tudo começa pelo MCP. Os riscos de histórico comum e dos termos da An
 - Volumes nomeados, nunca renomear: `brm_data` (`/data`: usuários, estado, ações, PINs, documentos,
   trilha) e `brm_cliente` (`config/` e `vault/`, onde o motor também grava). A montagem atual por bind,
   com `config` somente leitura, não serve no Easypanel.
-- Segredos nas variáveis do Easypanel (`BRM_SECRET_<CLIENTE>_<NOME>`): chave e URL do Agenda, segredo do
-  JWT, token e URL do portal, chave pública do `age`. Nunca no repositório ou na imagem.
+- `BRM_CHAVE_MESTRA`: valor base64 de 32 bytes gerado e guardado pelo operador do deploy; cifra as
+  credenciais de integração cadastradas na tela Conexões em `/data/<cliente>/cofre_cliente.json`.
+  Chave e URL da Agenda não vivem mais em variáveis do deploy. Segredos de infraestrutura (JWT, portal e
+  chave pública do `age`) continuam fora do repositório e da imagem.
 - Backup: `scripts/backup.sh` (cifrado com `age`), agendado e copiado para fora do servidor, com
   restauração testada antes de abrir para a clínica. RPO de 24 h.
 - A imagem carrega o modelo de embeddings (limite de 2 GB): conferir se o servidor comporta.

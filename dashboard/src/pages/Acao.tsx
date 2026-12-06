@@ -9,10 +9,11 @@ import {
   LoaderCircle,
   ShieldCheck,
 } from "lucide-react";
-import { getBaseUrl, setBaseUrl } from "@/api";
+import { getBaseUrl, setBaseUrl, type Conexoes } from "@/api";
 import { BrandMark, BrmFooter } from "@/components/BrandMark";
 import { Card } from "@/components/Card";
 import { useTheme } from "@/lib/theme";
+import { Conexoes as ConexoesPage, type ConexoesCliente } from "@/pages/Conexoes";
 
 const TOKEN_KEY = "brm.acao.token";
 
@@ -317,6 +318,9 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
             <p className="text-sm text-white/80">Confirme o que foi preparado no chat</p>
           </div>
         </div>
+        {eu && (eu.papel === "admin" || eu.papel === "super_admin") && (
+          <a className="btn btn-secondary mt-4 w-full" href="/#/conexoes">Conexões</a>
+        )}
       </header>
 
       {erro && (
@@ -617,4 +621,50 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
       <BrmFooter dark={dark} />
     </div>
   );
+}
+
+const conexoesCliente: ConexoesCliente = {
+  listarConexoes: () => chamar<Conexoes>("/conexoes"),
+  salvarConexao: (nome, valor, pin) =>
+    chamar(`/conexoes/${encodeURIComponent(nome)}`, {
+      method: "PUT", body: JSON.stringify({ valor, pin }),
+    }),
+  removerConexao: (nome, pin) =>
+    chamar(`/conexoes/${encodeURIComponent(nome)}`, {
+      method: "DELETE", body: JSON.stringify({ valor: "remover", pin }),
+    }),
+};
+
+export function CentralConexoesPage() {
+  const { dark, toggle } = useTheme();
+  const [token, setToken] = useState(lerToken());
+  const [digitado, setDigitado] = useState("");
+  const [baseUrl, setBaseUrlInput] = useState(getBaseUrl());
+
+  function entrar(e: React.FormEvent) {
+    e.preventDefault();
+    setBaseUrl(baseUrl);
+    guardarToken(digitado.trim());
+    setToken(digitado.trim());
+    setDigitado("");
+  }
+
+  if (!token) {
+    return (
+      <div className="content-wrapper mx-auto w-full max-w-3xl space-y-4 p-4">
+        <header className="card p-4">
+          <div className="mb-4 flex items-start justify-between gap-3"><BrandMark dark={dark} compact /><button type="button" className="btn btn-ghost theme-toggle" onClick={toggle}>{dark ? "Claro" : "Escuro"}</button></div>
+          <div className="brand-heading !m-0"><ShieldCheck size={28} aria-hidden="true" /><div><p className="text-lg font-semibold">Conexões</p><p className="text-sm text-white/80">Credenciais do cliente</p></div></div>
+        </header>
+        <Card title="Entrar">
+          <form onSubmit={entrar} className="card-body space-y-4">
+            <div><label htmlFor="conexoes-url" className="label">Endereço do sistema</label><input id="conexoes-url" className="input code" value={baseUrl} onChange={(e) => setBaseUrlInput(e.target.value)} /></div>
+            <div><label htmlFor="conexoes-token" className="label">Seu código de acesso</label><input id="conexoes-token" type="password" autoComplete="off" className="input" value={digitado} onChange={(e) => setDigitado(e.target.value)} /></div>
+            <button type="submit" className="btn btn-primary w-full" disabled={!digitado.trim()}>Entrar</button>
+          </form>
+        </Card>
+      </div>
+    );
+  }
+  return <div className="content-wrapper mx-auto w-full max-w-3xl p-4"><ConexoesPage cliente={conexoesCliente} /></div>;
 }

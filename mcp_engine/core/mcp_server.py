@@ -320,7 +320,7 @@ class BRMEngine:
             ("operacoes_aguardando", "operacoes_aguardando_horas_max"),
         )
         self.handlers = HandlerRegistry()
-        self.secrets = (secrets or SecretStore()).for_client(client_id)
+        self.secrets = (secrets or SecretStore()).for_client(client_id, self._data_root)
         self._http_client = http_client
 
         # Eagerly load to catch config errors early. Also needed here (rather
@@ -397,6 +397,7 @@ class BRMEngine:
             reindex_vault=self._module_reindex_vault,
             client_config=cfg,
             leitor_lancamentos=self.acoes.lancamentos,
+            url_publica=lambda caminho: f"{self.acoes._url_base}{caminho}",
         )
         self._iniciar_caderno(skip_config_integrity)
         self._validar_fatos_de_modulo()
