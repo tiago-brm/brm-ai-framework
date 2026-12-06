@@ -39,6 +39,15 @@ Interface única, com duas implementações:
 
 Lista na Central (só gestor) com os pagamentos lançados: quando, quem lançou, paciente, valor, forma, origem (comprovante ou chat). Marcas: valor ou data corrigidos, valor diferente do saldo do paciente. Sem e-mail ou WhatsApp nesta entrega. Limite: hoje a lista aparece no rodapé de qualquer página da Central aberta por um gestor; não há aviso ativo.
 
+## E-mail ao gestor (decisão de 2026-12-05, a implementar)
+
+- **A cada comprovante lido:** um e-mail com valor, forma, quem anexou, iniciais do paciente (se informado) e o resultado da leitura (apto a lançar ou recusado, com o motivo).
+- **Resumo diário:** os pagamentos lançados no dia (comprovante e chat), com as marcas de correção e de valor diferente do saldo. Dia sem lançamento não gera e-mail. Fuso e horário na configuração do cliente (Campo Grande).
+- Sem documento, dados bancários, imagem nem nome completo do paciente no e-mail.
+- Destinatários no cofre de segredos do cliente, nunca na configuração versionada.
+- Falha de envio não impede a leitura nem o lançamento, e é registrada na auditoria sem dados pessoais. O resumo não é enviado duas vezes no mesmo dia.
+- Testes não enviam e-mail real.
+
 ## Dados e privacidade
 
 - O arquivo fica na pasta de dados do cliente, nunca no vault nem no git.
@@ -48,7 +57,7 @@ Lista na Central (só gestor) com os pagamentos lançados: quando, quem lançou,
 
 ## Fora desta entrega
 
-Conciliação com extrato bancário, envio de aviso por e-mail, retenção e descarte dos arquivos (a definir).
+Conciliação com extrato bancário, retenção e descarte dos arquivos (a definir).
 
 ## Limite conhecido
 

@@ -7,6 +7,7 @@ import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 import yaml
 
@@ -14,7 +15,13 @@ from mcp_engine.core.auth import Role, UserProfile, current_user_var, set_curren
 from mcp_engine.core.mcp_server import BRMEngine, build_server
 from mcp_engine.modules.agenda import MODULE
 from mcp_engine.modules.agenda.fake import FakeAgendaProvider
-from mcp_engine.modules.agenda.provider import Cliente, Profissional, Servico
+from mcp_engine.modules.agenda.provider import (
+    AgendaErro,
+    Cliente,
+    HttpAgendaCadastroProvider,
+    Profissional,
+    Servico,
+)
 
 RAIZ = Path(__file__).resolve().parent.parent
 LIVRES = {
@@ -112,6 +119,52 @@ def test_conflito_de_horario_vem_da_agenda(engine, fake) -> None:
     assert agendar(engine)["allowed"] is True
     r = agendar(engine, paciente="Maria Souza")
     assert "Conflito de horário" in str(r)
+
+
+@pytest.mark.parametrize(
+    ("status", "corpo", "esperado"),
+    [
+        (201, {"data": {"id": "a1", "status": "WAITING"}}, False),
+        (200, {"data": {"id": "a1", "status": "WAITING"}}, True),
+        (409, {"code": "SLOT_OUTSIDE_SCHEDULE"}, "fora da agenda"),
+        (404, {"code": "CUSTOMER_NOT_FOUND"}, "Paciente não encontrado"),
+    ],
+)
+def test_contrato_http_da_criacao(status, corpo, esperado) -> None:
+    pedidos: list[httpx.Request] = []
+
+    def responder(pedido: httpx.Request) -> httpx.Response:
+        pedidos.append(pedido)
+        return httpx.Response(status, json=corpo)
+
+    uid = "00000000-0000-4000-8000-000000000001"
+    provider = HttpAgendaCadastroProvider(
+        "https://agenda.exemplo", "chave", transport=httpx.MockTransport(responder)
+    )
+    args = {
+        "customer_id": uid,
+        "service_id": uid,
+        "staff_id": uid,
+        "inicio": datetime.now(UTC) + timedelta(days=2),
+        "unidade_id": None,
+        "nota": None,
+        "chave": "k",
+        "ator": "chat@x",
+        "trace_id": "t1",
+    }
+    if isinstance(esperado, str):
+        with pytest.raises(AgendaErro, match=esperado):
+            provider.criar_agendamento(**args)
+    else:
+        assert provider.criar_agendamento(**args)["duplicate"] is esperado
+    assert pedidos[0].url.path == "/api/v1/clinic/appointments"
+    assert set(json.loads(pedidos[0].content)) == {
+        "customer_id",
+        "service_id",
+        "staff_id",
+        "starts_at",
+    }
+    assert pedidos[0].headers["x-brm-actor"] == "chat@x"
 
 
 def test_viewer_so_alcanca_a_lista_livre(engine) -> None:

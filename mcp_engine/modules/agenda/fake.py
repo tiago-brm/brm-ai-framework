@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from mcp_engine.modules.agenda.provider import (
+    _RECUSAS,
     AgendaErro,
     Agendamento,
     Cliente,
@@ -44,6 +45,7 @@ class FakeAgendaProvider:
         self.saldos: dict[str, dict[str, Any]] = {}
         self.recibos: dict[str, dict[str, Any]] = {}
         self.agendamentos_criados: list[dict[str, Any]] = []
+        self.unidades_por_profissional: dict[str, list[str]] = {}
         self.confirmacoes: list[dict[str, Any]] = []
         self.isencoes: list[dict[str, Any]] = []
         self.multas: dict[str, float] = {}
@@ -178,37 +180,78 @@ class FakeAgendaProvider:
         trace_id: str | None,
     ) -> dict[str, Any]:
         self._checar()
-        anterior = next((a for a in self.agendamentos_criados if a["chave"] == chave), None)
-        if anterior is not None:
-            return {**anterior["resposta"], "duplicate": True}
+        cliente = next((c for c in self.clientes if c.id == customer_id), None)
+        if cliente is None:
+            raise AgendaErro(_RECUSAS["CUSTOMER_NOT_FOUND"])
+        mesmo = next(
+            (
+                c
+                for c in self.agendamentos_criados
+                if c["pedido"] == (customer_id, service_id, staff_id, inicio)
+                and self.agendamentos[c["resposta"]["id"]].status != "CANCELLED"
+            ),
+            None,
+        )
+        if mesmo is not None:
+            return {**mesmo["resposta"], "duplicate": True}
+        servico = next((s for s in self.servicos if s.id == service_id and s.disponivel), None)
+        if servico is None:
+            raise AgendaErro(_RECUSAS["SERVICE_NOT_FOUND"])
+        prof = next((p for p in self.profissionais if p.id == staff_id and p.disponivel), None)
+        if prof is None:
+            raise AgendaErro(_RECUSAS["STAFF_NOT_FOUND"])
+        unidades = self.unidades_por_profissional.get(staff_id)
+        if unidades is not None:
+            if unidade_id is None and len(unidades) == 1:
+                unidade_id = unidades[0]
+            if unidade_id is None:
+                raise AgendaErro(_RECUSAS["LOCATION_REQUIRED"])
+            if unidade_id not in unidades:
+                raise AgendaErro(_RECUSAS["STAFF_NOT_IN_LOCATION"])
+        if inicio < datetime.now(inicio.tzinfo):
+            raise AgendaErro(_RECUSAS["PAST_APPOINTMENT"])
+        fim = inicio + timedelta(minutes=servico.duracao_min or 30)
         if any(
-            a.staff_id == staff_id and a.inicio_utc == inicio and a.status != "CANCELLED"
+            a.staff_id == staff_id
+            and a.status != "CANCELLED"
+            and a.inicio_utc < fim
+            and a.inicio_utc + timedelta(minutes=a.duracao_min or 30) > inicio
             for a in self.agendamentos.values()
         ):
-            raise AgendaErro("Conflito de horário do profissional na Agenda.")
-        cliente = next((c for c in self.clientes if c.id == customer_id), None)
-        servico = next((s for s in self.servicos if s.id == service_id), None)
-        prof = next((p for p in self.profissionais if p.id == staff_id), None)
+            raise AgendaErro(_RECUSAS["SLOT_UNAVAILABLE"])
         novo = Agendamento(
             id=f"n{len(self.agendamentos_criados) + 1}",
             customer_id=customer_id,
-            customer_name=cliente.nome if cliente else "",
+            customer_name=cliente.nome,
             customer_phone=None,
             staff_id=staff_id,
-            staff_name=prof.nome if prof else None,
+            staff_name=prof.nome,
             service_id=service_id,
-            service_name=servico.nome if servico else None,
-            preco_centavos=servico.preco_centavos if servico else None,
-            duracao_min=servico.duracao_min if servico else None,
+            service_name=servico.nome,
+            preco_centavos=servico.preco_centavos,
+            duracao_min=servico.duracao_min,
             inicio_utc=inicio,
-            status="PENDING_CONFIRMATION",
+            status="WAITING",
             atualizado_em=datetime.now(inicio.tzinfo),
             origem="integracao",
         )
         self.agendamentos[novo.id] = novo
-        resposta = {"id": novo.id, "status": novo.status, "duplicate": False}
+        resposta = {
+            "id": novo.id,
+            "status": novo.status,
+            "scheduled_at": inicio.isoformat(),
+            "ends_at": fim.isoformat(),
+            "location_id": unidade_id,
+            "duplicate": False,
+        }
         self.agendamentos_criados.append(
-            {"chave": chave, "ator": ator, "unidade_id": unidade_id, "resposta": resposta}
+            {
+                "pedido": (customer_id, service_id, staff_id, inicio),
+                "chave": chave,
+                "ator": ator,
+                "unidade_id": unidade_id,
+                "resposta": resposta,
+            }
         )
         return resposta
 

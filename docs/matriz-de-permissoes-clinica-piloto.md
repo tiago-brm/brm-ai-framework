@@ -76,8 +76,10 @@ administrador (`vault_access.yaml`).
 1. **Sessões do dia sem nome de paciente:** a conta do chat só recebe totais. Mostrar horário,
    serviço e profissional (sem nome nem valor) exigiria uma versão própria da consulta.
 2. **Rota de agendamento da Agenda:** `agendar_paciente` usa `POST /api/v1/clinic/appointments`
-   (pedido G9 da spec 032). O formato do corpo é suposição até o time do Agenda confirmar.
-3. **Unidade:** a Agenda pode exigir `unidade_id`. O chat não conhece os ids das unidades.
+   (criação do pedido G9 da spec 032), que só funciona depois do deploy do Worker. A rota não
+   dispara a notificação de novo agendamento.
+3. **Unidade:** quando o profissional atende em uma única unidade, a Agenda a usa; com mais de uma,
+   exige `unidade_id`, e o chat não conhece os ids das unidades.
 4. **Gatilhos (automações):** não foram revisados. Quem recebe relatório automático com dado
    financeiro também deve ser administrador.
 5. **Dado no momento de abrir o link:** nas leituras protegidas os números aparecem na página assim

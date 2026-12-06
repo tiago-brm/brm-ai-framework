@@ -1,9 +1,9 @@
 """Agendar paciente pelo chat (skill livre, sem Central de Ações).
 
 O chat agenda direto, mas só com paciente, serviço e profissional que existem na Agenda e em horário
-futuro. O pedido vai à Agenda com `X-BRM-Actor`, `X-BRM-Trace-Id` e uma chave de idempotência
-derivada do pedido, então repetir o mesmo agendamento nunca duplica a sessão. Conflito de horário e
-regras de unidade são da Agenda, que recusa com código.
+futuro. O pedido vai à Agenda com `X-BRM-Actor` e `X-BRM-Trace-Id`; a Agenda trata o mesmo paciente,
+serviço, profissional e horário como a mesma sessão, então repetir o pedido nunca duplica. Conflito
+de horário e regras de unidade são da Agenda, que recusa com código.
 """
 
 from __future__ import annotations
