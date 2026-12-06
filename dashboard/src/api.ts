@@ -2,7 +2,10 @@ const BASE_URL_KEY = "brm.baseUrl";
 const TOKEN_KEY = "brm.token";
 
 export function getBaseUrl(): string {
-  return localStorage.getItem(BASE_URL_KEY) || "http://localhost:8000";
+  const salvo = localStorage.getItem(BASE_URL_KEY);
+  if (salvo) return salvo;
+  const { hostname, port, origin } = window.location;
+  return hostname === "localhost" && port === "5173" ? "http://localhost:8000" : origin;
 }
 
 export function setBaseUrl(url: string): void {

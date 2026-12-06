@@ -35,10 +35,11 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
 from mcp.server.auth.provider import AccessToken
 from mcp.server.transport_security import TransportSecuritySettings
+from starlette.routing import Match, Route
 
 from mcp_engine.core.acoes_router import build_acoes_router
 from mcp_engine.core.api_router import build_api_router
@@ -152,12 +153,17 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
         trace_token = trace_id_var.set(uuid.uuid4().hex)
         try:
             identidade = engine.identidade.resolver(request.headers.get("authorization"))
-            open_request = request.method == "OPTIONS" or request.url.path in {
-                "/health",
-                "/api/brand",
-                "/api/brand/logo/light",
-                "/api/brand/logo/dark",
-            }
+            open_request = (
+                request.method == "OPTIONS"
+                or request.url.path
+                in {
+                    "/health",
+                    "/api/brand",
+                    "/api/brand/logo/light",
+                    "/api/brand/logo/dark",
+                }
+                or _arquivo_do_painel(request.method, request.url.path)
+            )
             if identidade is None and not open_request:
                 return JSONResponse({"detail": "credencial ausente ou inválida"}, status_code=401)
             token = set_current_user(identidade.perfil if identidade else ANONYMOUS_PROFILE)
@@ -243,8 +249,49 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
     app.include_router(build_api_router(engine, mcp_server), prefix="/api")
 
     app.router.routes.extend(streamable_app.routes)
+    _servir_painel(app)
     app.mount("/", mcp_server.sse_app())
     return app
+
+
+_PREFIXOS_RESERVADOS = ("/api", "/mcp", "/sse", "/messages", "/health")
+
+
+def _reservado(caminho: str) -> bool:
+    return any(caminho == p or caminho.startswith(p + "/") for p in _PREFIXOS_RESERVADOS)
+
+
+def _arquivo_do_painel(metodo: str, caminho: str) -> bool:
+    pasta = os.getenv("BRM_DASHBOARD_DIR", "").strip()
+    return bool(pasta) and metodo in {"GET", "HEAD"} and not _reservado(caminho)
+
+
+class _RotaPainel(Route):
+    def matches(self, scope):
+        if scope.get("type") == "http" and _reservado(scope.get("path", "")):
+            return Match.NONE, {}
+        return super().matches(scope)
+
+
+def _servir_painel(app: FastAPI) -> None:
+    pasta = os.getenv("BRM_DASHBOARD_DIR", "").strip()
+    if not pasta or not Path(pasta).is_dir():
+        return
+    raiz = Path(pasta).resolve()
+
+    async def painel(request: Request) -> Response:
+        pedido = request.path_params.get("caminho", "")
+        alvo = (raiz / pedido).resolve()
+        if pedido and alvo.is_file() and alvo.is_relative_to(raiz):
+            cabecalhos = (
+                {"Cache-Control": "public, max-age=31536000, immutable"}
+                if pedido.startswith("assets/")
+                else {}
+            )
+            return FileResponse(alvo, headers=cabecalhos)
+        return FileResponse(raiz / "index.html", headers={"Cache-Control": "no-store"})
+
+    app.router.routes.append(_RotaPainel("/{caminho:path}", painel, methods=["GET", "HEAD"]))
 
 
 # Alvo padrão para `uvicorn mcp_engine.core.http_app:app`.

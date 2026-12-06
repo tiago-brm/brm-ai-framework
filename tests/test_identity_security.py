@@ -284,6 +284,22 @@ class TestHttpSurface:
         assert remoto.allowed_hosts == ["assistente.brmsolutions.com.br"]
         assert remoto.allowed_origins == ["https://assistente.brmsolutions.com.br"]
 
+    def test_painel_servido_sem_engolir_rotas_da_api(
+        self, engine: BRMEngine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        painel = tmp_path / "painel"
+        (painel / "assets").mkdir(parents=True)
+        (painel / "index.html").write_text("<html>IDX</html>")
+        (painel / "assets" / "a.js").write_text("JS")
+        monkeypatch.setenv("BRM_DASHBOARD_DIR", str(painel))
+        client = TestClient(create_app(engine=engine))
+        assert "IDX" in client.get("/acao/abc").text
+        assert client.get("/assets/a.js").text == "JS"
+        assert "root:" not in client.get("/%2e%2e/%2e%2e/etc/passwd").text
+        assert client.get("/health").json().get("status") in {"ok", "degraded"}
+        assert client.get("/api/brand").status_code == 200
+        assert client.get("/api/inexistente").status_code == 401
+
     def test_cors_only_allows_configured_origins(self, engine: BRMEngine) -> None:
         client = TestClient(create_app(engine=engine))
         ok = client.options(
@@ -347,9 +363,11 @@ class TestHttpSurface:
                 base_url="http://localhost",
                 headers={"Authorization": "Bearer chave-um"},
             ) as dono:
-                async with streamable_http_client(
-                    "http://localhost/mcp", http_client=dono
-                ) as (leitura, escrita, id_da_sessao):
+                async with streamable_http_client("http://localhost/mcp", http_client=dono) as (
+                    leitura,
+                    escrita,
+                    id_da_sessao,
+                ):
                     async with ClientSession(leitura, escrita) as sessao:
                         await sessao.initialize()
                         resposta = await dono.post(

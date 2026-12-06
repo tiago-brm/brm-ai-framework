@@ -73,3 +73,19 @@ COPY dashboard/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1
+
+FROM runtime AS app
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends util-linux \
+ && rm -rf /var/lib/apt/lists/*
+ARG CLIENT_ID=clinica-piloto
+ENV CLIENT_ID=${CLIENT_ID} \
+    BRM_DASHBOARD_DIR=/app/painel
+COPY clients/${CLIENT_ID} /seed/clients/${CLIENT_ID}
+COPY --from=dashboard-build /dash/dist /app/painel
+COPY scripts/entrada_app.sh /app/scripts/entrada_app.sh
+RUN chmod 0755 /app/scripts/entrada_app.sh
+VOLUME ["/data", "/app/clients"]
+ENTRYPOINT ["/app/scripts/entrada_app.sh"]
+CMD ["uvicorn", "mcp_engine.core.http_app:app", "--host", "0.0.0.0", "--port", "8000"]
