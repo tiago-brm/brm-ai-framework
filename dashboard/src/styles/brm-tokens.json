@@ -1,0 +1,107 @@
+{
+  "name": "BRM Solutions Design Tokens",
+  "version": "1.0.0",
+  "description": "Design tokens oficiais para BRM Solutions (Tecnologia & Automação). Suporta formato W3C DTCG.",
+  "color": {
+    "brand": {
+      "magenta": {
+        "value": "#D51452",
+        "type": "color",
+        "description": "Cor primária de destaque (Electric Magenta), usada em CTAs, ícones ativos e cabeçalho de gradiente."
+      },
+      "wine": {
+        "value": "#5A1450",
+        "type": "color",
+        "description": "Cor secundária institucional (Deep Wine / Royal Plum), base de gradiente e contrastes corporativos."
+      },
+      "carbon": {
+        "value": "#333333",
+        "type": "color",
+        "description": "Grafite neutro escuro, cor das letras 'BR' no logotipo em aplicações claras."
+      }
+    },
+    "gradient": {
+      "brand": {
+        "value": "linear-gradient(135deg, #D51452 0%, #5A1450 100%)",
+        "type": "gradient",
+        "description": "Gradiente assinatura da marca."
+      },
+      "brandHover": {
+        "value": "linear-gradient(135deg, #E62261 0%, #6E1A62 100%)",
+        "type": "gradient",
+        "description": "Gradiente de interação / hover."
+      },
+      "brandSubtle": {
+        "value": "linear-gradient(180deg, rgba(213, 20, 82, 0.12) 0%, rgba(90, 20, 80, 0.04) 100%)",
+        "type": "gradient",
+        "description": "Gradiente translúcido para fundos de cards."
+      },
+      "brandRadial": {
+        "value": "radial-gradient(circle at top right, #D51452 0%, #5A1450 60%, #1A0517 100%)",
+        "type": "gradient",
+        "description": "Gradiente expansivo para hero sections e wallpapers."
+      }
+    },
+    "semantic": {
+      "success": { "value": "#10B981", "type": "color" },
+      "warning": { "value": "#F59E0B", "type": "color" },
+      "error": { "value": "#EF4444", "type": "color" },
+      "info": { "value": "#0284C7", "type": "color" }
+    },
+    "dark": {
+      "background": { "value": "#0F0A0E", "type": "color" },
+      "surface": { "value": "#1A1218", "type": "color" },
+      "surfaceHover": { "value": "#261B24", "type": "color" },
+      "border": { "value": "#382635", "type": "color" },
+      "borderAccent": { "value": "rgba(213, 20, 82, 0.35)", "type": "color" },
+      "textPrimary": { "value": "#FFFFFF", "type": "color" },
+      "textSecondary": { "value": "#A99AA7", "type": "color" },
+      "textMuted": { "value": "#736371", "type": "color" }
+    },
+    "light": {
+      "background": { "value": "#FFFFFF", "type": "color" },
+      "surface": { "value": "#FAF7F9", "type": "color" },
+      "surfaceHover": { "value": "#F2ECF1", "type": "color" },
+      "border": { "value": "#E5DCE3", "type": "color" },
+      "borderAccent": { "value": "rgba(213, 20, 82, 0.25)", "type": "color" },
+      "textPrimary": { "value": "#1E121C", "type": "color" },
+      "textSecondary": { "value": "#5C4E5A", "type": "color" },
+      "textMuted": { "value": "#736371", "type": "color" }
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "sans": { "value": "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", "type": "fontFamily" },
+      "mono": { "value": "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace", "type": "fontFamily" }
+    },
+    "fontSize": {
+      "xs": { "value": "0.75rem", "type": "dimension" },
+      "sm": { "value": "0.875rem", "type": "dimension" },
+      "base": { "value": "1rem", "type": "dimension" },
+      "lg": { "value": "1.125rem", "type": "dimension" },
+      "xl": { "value": "1.25rem", "type": "dimension" },
+      "2xl": { "value": "1.5rem", "type": "dimension" },
+      "3xl": { "value": "2rem", "type": "dimension" },
+      "4xl": { "value": "2.5rem", "type": "dimension" },
+      "5xl": { "value": "3.5rem", "type": "dimension" }
+    },
+    "fontWeight": {
+      "regular": { "value": "400", "type": "fontWeight" },
+      "medium": { "value": "500", "type": "fontWeight" },
+      "semibold": { "value": "600", "type": "fontWeight" },
+      "bold": { "value": "700", "type": "fontWeight" },
+      "extrabold": { "value": "800", "type": "fontWeight" }
+    }
+  },
+  "borderRadius": {
+    "sm": { "value": "4px", "type": "dimension" },
+    "md": { "value": "8px", "type": "dimension" },
+    "lg": { "value": "12px", "type": "dimension" },
+    "xl": { "value": "16px", "type": "dimension" },
+    "full": { "value": "9999px", "type": "dimension" }
+  },
+  "shadow": {
+    "brand": { "value": "0 10px 25px -5px rgba(213, 20, 82, 0.25)", "type": "shadow" },
+    "brandGlow": { "value": "0 0 20px rgba(213, 20, 82, 0.4)", "type": "shadow" }
+  }
+}

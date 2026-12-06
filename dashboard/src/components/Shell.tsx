@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   BookOpen,
+  ImageUp,
   Eye,
   Grid3x3,
   LayoutDashboard,
@@ -8,7 +9,6 @@ import {
   Moon,
   Scale,
   ScrollText,
-  ShieldCheck,
   ShieldHalf,
   Sun,
   Users,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { Me } from "@/api";
 import { useTheme } from "@/lib/theme";
+import { BrandMark, BrmFooter } from "@/components/BrandMark";
 
 type NavItem = { path: string; label: string; icon: LucideIcon };
 
@@ -44,7 +45,10 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   },
   {
     title: "Administração",
-    items: [{ path: "/usuarios", label: "Usuários", icon: Users }],
+    items: [
+      { path: "/usuarios", label: "Usuários", icon: Users },
+      { path: "/marca", label: "Marca do cliente", icon: ImageUp },
+    ],
   },
 ];
 
@@ -70,14 +74,9 @@ export function Shell({
         className="sidebar-surface sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-6 overflow-y-auto p-4 md:flex"
         aria-label="Navegação principal"
       >
-        <div className="flex items-center gap-3 px-2 pt-2 text-white">
-          <div className="icon-box icon-box-sm bg-gradient-primary">
-            <ShieldCheck size={20} aria-hidden="true" />
-          </div>
-          <div className="leading-tight">
-            <p className="text-lg font-semibold">BRM Engine</p>
-            <p className="text-xs text-white/60">Governança de IA</p>
-          </div>
+        <div className="px-2 pt-2 text-white">
+          <BrandMark dark compact />
+          <p className="mt-3 text-xs text-white/60">Governança de IA</p>
         </div>
         <nav className="flex flex-col gap-5">
           {GROUPS.map((group) => (
@@ -133,6 +132,7 @@ export function Shell({
           </div>
         </header>
         <main className="content-wrapper flex-1 animate-fade-in-up">{children}</main>
+        <BrmFooter dark={dark} />
       </div>
     </div>
   );

@@ -12,6 +12,9 @@ import { Simulador } from "@/pages/Simulador";
 import { Tools } from "@/pages/Tools";
 import { Usuarios } from "@/pages/Usuarios";
 import { Vault } from "@/pages/Vault";
+import { MarcaCliente } from "@/pages/MarcaCliente";
+import { BrandMark, BrmFooter } from "@/components/BrandMark";
+import { useTheme } from "@/lib/theme";
 import {
   api,
   ApiError,
@@ -38,6 +41,7 @@ export default function App() {
 }
 
 function Painel() {
+  const { dark, toggle } = useTheme();
   const [me, setMe] = useState<Me | null>(null);
   const [checking, setChecking] = useState(true);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -57,7 +61,7 @@ function Painel() {
   if (checking) {
     return (
       <div className="grid min-h-screen place-items-center text-muted-foreground" aria-busy="true">
-        <span className="flex items-center gap-2">
+        <span className="status-message">
           <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
           Carregando…
         </span>
@@ -71,6 +75,8 @@ function Painel() {
         onLoggedIn={(profile) => setMe(profile)}
         error={loginError}
         setError={setLoginError}
+        dark={dark}
+        onToggleTheme={toggle}
       />
     );
   }
@@ -90,10 +96,14 @@ function LoginScreen({
   onLoggedIn,
   error,
   setError,
+  dark,
+  onToggleTheme,
 }: {
   onLoggedIn: (me: Me) => void;
   error: string | null;
   setError: (e: string | null) => void;
+  dark: boolean;
+  onToggleTheme: () => void;
 }) {
   const [baseUrl, setBaseUrlInput] = useState(getBaseUrl());
   const [token, setTokenInput] = useState("");
@@ -121,14 +131,15 @@ function LoginScreen({
   }
 
   return (
-    <div className="grid min-h-screen place-items-center p-4">
-      <form onSubmit={handleSubmit} className="card animate-fade-in-up w-full max-w-sm">
-        <div className="md2-gradient-card -mt-6 mx-4 flex items-center gap-3 p-4 shadow-lg">
-          <ShieldCheck size={28} aria-hidden="true" />
-          <div className="leading-tight">
-            <p className="text-lg font-semibold">BRM Engine</p>
-            <p className="text-sm text-white/80">Governança de IA</p>
-          </div>
+    <div className="login-page grid min-h-screen place-items-center p-4">
+      <form onSubmit={handleSubmit} className="card login-card animate-fade-in-up w-full max-w-sm">
+        <div className="login-brand">
+          <BrandMark dark={dark} />
+          <button type="button" className="btn btn-ghost theme-toggle" onClick={onToggleTheme} aria-label={dark ? "Usar tema claro" : "Usar tema escuro"}>{dark ? "Claro" : "Escuro"}</button>
+        </div>
+        <div className="brand-heading">
+          <ShieldCheck size={26} aria-hidden="true" />
+          <div><p className="text-lg font-semibold">BRM Engine</p><p className="text-sm">Governança de IA</p></div>
         </div>
         <div className="card-body space-y-4">
           <div>
@@ -173,6 +184,7 @@ function LoginScreen({
             {loading ? "Entrando…" : "Entrar"}
           </button>
         </div>
+        <BrmFooter dark={dark} />
       </form>
     </div>
   );
@@ -190,6 +202,7 @@ function Dashboard({ me, onLogout }: { me: Me; onLogout: () => void }) {
   else if (path === "/auditoria") page = <Auditoria />;
   else if (path === "/simulador") page = <Simulador />;
   else if (path === "/governanca") page = <Governanca />;
+  else if (path === "/marca") page = <MarcaCliente />;
 
   return (
     <Shell me={me} path={path} onNavigate={navigate} onLogout={onLogout}>

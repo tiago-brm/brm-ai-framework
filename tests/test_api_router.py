@@ -32,6 +32,7 @@ def engine(tmp_path: Path) -> BRMEngine:
 def client(engine: BRMEngine) -> TestClient:
     engine.user_store.create_user("brm@brm.com.br", Role.SUPER_ADMIN, api_token="super-tok")
     engine.user_store.create_user("socio@escritorio.com.br", Role.ADMIN, api_token="admin-tok")
+    engine.user_store.create_user("leitor@escritorio.com.br", Role.VIEWER, api_token="viewer-tok")
     return TestClient(create_app(engine=engine))
 
 
@@ -65,7 +66,7 @@ class TestUsersEndpoints:
     def test_list_users(self, client: TestClient) -> None:
         response = client.get("/api/users", headers=_auth("super-tok"))
         assert response.status_code == 200
-        assert response.json()["total"] == 2
+        assert response.json()["total"] == 3
 
     def test_create_and_update_role(self, client: TestClient) -> None:
         create_response = client.post(
@@ -133,3 +134,38 @@ class TestReadOnlyEndpoints:
         response = client.get("/api/audit", headers=_auth("super-tok"))
         assert response.status_code == 200
         assert "events" in response.json()
+
+
+class TestMarcaClienteEndpoints:
+    def test_logo_is_public_but_write_requires_manager(self, client: TestClient) -> None:
+        assert client.get("/api/brand").status_code == 200
+        denied = client.post(
+            "/api/central/marca/logo/light",
+            headers=_auth("viewer-tok"),
+            files={"arquivo": ("marca.png", b"\x89PNG\r\n\x1a\nconteudo", "image/png")},
+        )
+        assert denied.status_code == 403
+        allowed = client.post(
+            "/api/central/marca/logo/light",
+            headers=_auth("admin-tok"),
+            files={"arquivo": ("marca.png", b"\x89PNG\r\n\x1a\nconteudo", "image/png")},
+        )
+        assert allowed.status_code == 200
+        logo = client.get("/api/brand/logo/light")
+        assert logo.status_code == 200
+        assert logo.headers["content-type"] == "image/png"
+        assert logo.headers["x-content-type-options"] == "nosniff"
+
+    def test_logo_refuses_wrong_content_and_size(self, client: TestClient) -> None:
+        wrong_type = client.post(
+            "/api/central/marca/logo/light",
+            headers=_auth("admin-tok"),
+            files={"arquivo": ("marca.svg", b"<svg></svg>", "image/svg+xml")},
+        )
+        assert wrong_type.status_code == 422
+        too_large = client.post(
+            "/api/central/marca/logo/light",
+            headers=_auth("admin-tok"),
+            files={"arquivo": ("marca.png", b"\x89PNG\r\n\x1a\n" + b"a" * 1_048_569, "image/png")},
+        )
+        assert too_large.status_code == 422

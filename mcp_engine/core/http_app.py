@@ -38,9 +38,9 @@ import os
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from mcp_engine.core.acoes_router import build_acoes_router
 from mcp_engine.core.api_router import build_api_router
@@ -52,6 +52,7 @@ from mcp_engine.core.auth import (
 )
 from mcp_engine.core.health import tudo_ok, verificar_integridade
 from mcp_engine.core.identidade import identidade_var, set_identidade
+from mcp_engine.core.marca_cliente import MarcaClienteStore, MarcaInvalida
 from mcp_engine.core.mcp_server import BRMEngine, build_server
 
 logger = logging.getLogger(__name__)
@@ -66,6 +67,7 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
     # build_server() é a mesma função usada pelo modo stdio — único ponto de
     # registro de tools para os dois transportes (ver spec 010).
     mcp_server = build_server(engine)
+    marca = MarcaClienteStore(engine._data_root, engine.client_id)
 
     async def rodar_rotinas(parar: asyncio.Event) -> None:
         while not parar.is_set():
@@ -116,7 +118,12 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
         trace_token = trace_id_var.set(uuid.uuid4().hex)
         try:
             identidade = engine.identidade.resolver(request.headers.get("authorization"))
-            open_request = request.method == "OPTIONS" or request.url.path == "/health"
+            open_request = request.method == "OPTIONS" or request.url.path in {
+                "/health",
+                "/api/brand",
+                "/api/brand/logo/light",
+                "/api/brand/logo/dark",
+            }
             if identidade is None and not open_request:
                 return JSONResponse({"detail": "credencial ausente ou inválida"}, status_code=401)
             token = set_current_user(identidade.perfil if identidade else ANONYMOUS_PROFILE)
@@ -164,6 +171,30 @@ def create_app(engine: BRMEngine | None = None) -> FastAPI:
                 corpo["modulos"] = modulos
             return JSONResponse(corpo, status_code=503)
         return {"status": "ok"}
+
+    @app.get("/api/brand")
+    def public_brand() -> dict[str, str | bool | None]:
+        dados = marca.ler()
+        return {
+            **dados,
+            "logo_light_url": "/api/brand/logo/light" if dados["logo_light"] else None,
+            "logo_dark_url": "/api/brand/logo/dark" if dados["logo_dark"] else None,
+        }
+
+    @app.get("/api/brand/logo/{variante}")
+    def public_brand_logo(variante: str) -> Response:
+        try:
+            logo = marca.logo(variante)
+        except MarcaInvalida as exc:
+            raise HTTPException(404, "logo não encontrado") from exc
+        if logo is None:
+            raise HTTPException(404, "logo não encontrado")
+        conteudo, media_type = logo
+        return Response(
+            conteudo,
+            media_type=media_type,
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
 
     app.include_router(build_acoes_router(engine), prefix="/api/central")
     app.include_router(build_api_router(engine, mcp_server), prefix="/api")

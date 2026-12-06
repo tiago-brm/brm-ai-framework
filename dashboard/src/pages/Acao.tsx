@@ -10,7 +10,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { getBaseUrl, setBaseUrl } from "@/api";
+import { BrandMark, BrmFooter } from "@/components/BrandMark";
 import { Card } from "@/components/Card";
+import { useTheme } from "@/lib/theme";
 
 const TOKEN_KEY = "brm.acao.token";
 
@@ -138,6 +140,7 @@ function formatarHora(iso: string): string {
 }
 
 export function AcaoPage({ acaoId }: { acaoId: string }) {
+  const { dark, toggle } = useTheme();
   const [token, setToken] = useState(lerToken());
   const [digitado, setDigitado] = useState("");
   const [baseUrl, setBaseUrlInput] = useState(getBaseUrl());
@@ -302,11 +305,17 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
 
   return (
     <div className="content-wrapper mx-auto w-full max-w-3xl space-y-4 p-4">
-      <header className="md2-gradient-card flex items-center gap-3 p-4 shadow-lg">
-        <ShieldCheck size={28} aria-hidden="true" />
-        <div className="leading-tight">
-          <p className="text-lg font-semibold">Central de Ações</p>
-          <p className="text-sm text-white/80">Confirme o que foi preparado no chat</p>
+      <header className="card p-4">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <BrandMark dark={dark} compact />
+          <button type="button" className="btn btn-ghost theme-toggle" onClick={toggle} aria-label={dark ? "Usar tema claro" : "Usar tema escuro"}>{dark ? "Claro" : "Escuro"}</button>
+        </div>
+        <div className="brand-heading !m-0">
+          <ShieldCheck size={28} aria-hidden="true" />
+          <div className="leading-tight">
+            <p className="text-lg font-semibold">Central de Ações</p>
+            <p className="text-sm text-white/80">Confirme o que foi preparado no chat</p>
+          </div>
         </div>
       </header>
 
@@ -605,6 +614,7 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
           </div>
         </Card>
       )}
+      <BrmFooter dark={dark} />
     </div>
   );
 }

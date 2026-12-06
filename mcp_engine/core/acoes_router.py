@@ -16,6 +16,7 @@ from mcp_engine.core.acoes import AcaoErro
 from mcp_engine.core.atributos_usuario import PIN_BLOQUEADO, PinInvalido
 from mcp_engine.core.documentos import DocumentoErro, IntegridadeViolada
 from mcp_engine.core.identidade import get_identidade
+from mcp_engine.core.marca_cliente import MarcaClienteStore, MarcaInvalida
 from mcp_engine.core.operacoes import RANK
 
 if TYPE_CHECKING:
@@ -47,6 +48,10 @@ class UnidadesRequest(BaseModel):
     unidades: list[str] = Field(max_length=50)
 
 
+class NomeMarcaRequest(BaseModel):
+    nome_exibicao: str | None = Field(default=None, max_length=120)
+
+
 def _erro(exc: AcaoErro) -> HTTPException:
     return HTTPException(exc.status, {"motivo": exc.motivo, **exc.extra})
 
@@ -59,6 +64,7 @@ def _gestor() -> None:
 def build_acoes_router(engine: BRMEngine) -> APIRouter:
     router = APIRouter()
     central = engine.acoes
+    marca = MarcaClienteStore(engine._data_root, engine.client_id)
 
     def auditar(evento: str, ok: bool, **detalhes: Any) -> None:
         engine.auditar_evento(evento, ok, detalhes)
@@ -132,6 +138,47 @@ def build_acoes_router(engine: BRMEngine) -> APIRouter:
         )
         auditar("unidades:definidas", True, provedor=provedor, usuario_id=usuario_id)
         return {"unidades": central.atributos.unidades(provedor, usuario_id)}
+
+    @router.get("/marca")
+    def marca_atual() -> dict[str, str | bool | None]:
+        _gestor()
+        return marca.ler()
+
+    @router.put("/marca/nome")
+    def definir_nome_marca(payload: NomeMarcaRequest) -> dict[str, str | bool | None]:
+        _gestor()
+        auditar("marca:nome_atualizando", True)
+        resultado = marca.definir_nome(payload.nome_exibicao)
+        auditar("marca:nome_atualizado", True)
+        return resultado
+
+    @router.post("/marca/logo/{variante}")
+    def enviar_logo_marca(
+        variante: str, arquivo: UploadFile = File(...)
+    ) -> dict[str, str | bool | None]:
+        _gestor()
+        conteudo = arquivo.file.read(1_048_577)
+        try:
+            resultado = marca.salvar_logo(variante, conteudo)
+        except MarcaInvalida as exc:
+            auditar("marca:logo_recusado", False, variante=variante, motivo=str(exc))
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, {"motivo": str(exc)}
+            ) from None
+        auditar("marca:logo_atualizado", True, variante=variante)
+        return resultado
+
+    @router.delete("/marca/logo/{variante}")
+    def remover_logo_marca(variante: str) -> dict[str, str | bool | None]:
+        _gestor()
+        try:
+            resultado = marca.remover_logo(variante)
+        except MarcaInvalida as exc:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, {"motivo": str(exc)}
+            ) from None
+        auditar("marca:logo_removido", True, variante=variante)
+        return resultado
 
     @router.get("/acoes/{acao_id}")
     def abrir(acao_id: str) -> dict[str, Any]:

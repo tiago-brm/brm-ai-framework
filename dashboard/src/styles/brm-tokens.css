@@ -1,0 +1,103 @@
+/**
+ * BRM Solutions — Design System Tokens (CSS Custom Properties)
+ * Version: 1.0.0
+ * Website: brmsolutions.com.br
+ */
+
+:root {
+  /* ==========================================================================
+     Brand Core Colors
+     ========================================================================== */
+  --brm-color-brand-magenta: #d51452;
+  --brm-color-brand-magenta-rgb: 213, 20, 82;
+  --brm-color-brand-wine: #5a1450;
+  --brm-color-brand-wine-rgb: 90, 20, 80;
+  --brm-color-brand-carbon: #333333;
+  --brm-color-brand-carbon-rgb: 51, 51, 51;
+
+  /* ==========================================================================
+     Brand Gradients
+     ========================================================================== */
+  --brm-gradient-brand: linear-gradient(135deg, #d51452 0%, #5a1450 100%);
+  --brm-gradient-brand-hover: linear-gradient(135deg, #e62261 0%, #6e1a62 100%);
+  --brm-gradient-brand-subtle: linear-gradient(180deg, rgba(213, 20, 82, 0.12) 0%, rgba(90, 20, 80, 0.04) 100%);
+  --brm-gradient-brand-radial: radial-gradient(circle at top right, #d51452 0%, #5a1450 60%, #1a0517 100%);
+
+  /* ==========================================================================
+     Semantic / Feedback Colors
+     ========================================================================== */
+  --brm-color-success: #10b981;
+  --brm-color-warning: #f59e0b;
+  --brm-color-error: #ef4444;
+  --brm-color-info: #0284c7;
+
+  /* ==========================================================================
+     Typography
+     ========================================================================== */
+  --brm-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --brm-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Font Sizes */
+  --brm-font-size-xs: 0.75rem;    /* 12px */
+  --brm-font-size-sm: 0.875rem;   /* 14px */
+  --brm-font-size-base: 1rem;     /* 16px */
+  --brm-font-size-lg: 1.125rem;   /* 18px */
+  --brm-font-size-xl: 1.25rem;    /* 20px */
+  --brm-font-size-2xl: 1.5rem;    /* 24px */
+  --brm-font-size-3xl: 2rem;      /* 32px */
+  --brm-font-size-4xl: 2.5rem;    /* 40px */
+  --brm-font-size-5xl: 3.5rem;    /* 56px */
+
+  /* Font Weights */
+  --brm-font-weight-regular: 400;
+  --brm-font-weight-medium: 500;
+  --brm-font-weight-semibold: 600;
+  --brm-font-weight-bold: 700;
+  --brm-font-weight-extrabold: 800;
+
+  /* ==========================================================================
+     Border Radius
+     ========================================================================== */
+  --brm-radius-sm: 0.25rem; /* 4px */
+  --brm-radius-md: 0.5rem;  /* 8px (Buttons, Inputs) */
+  --brm-radius-lg: 0.75rem; /* 12px (Cards) */
+  --brm-radius-xl: 1rem;    /* 16px (Modals) */
+  --brm-radius-full: 9999px; /* Pills, Badges */
+
+  /* ==========================================================================
+     Shadows & Tech Glows
+     ========================================================================== */
+  --brm-shadow-brand: 0 10px 25px -5px rgba(213, 20, 82, 0.25);
+  --brm-shadow-brand-glow: 0 0 20px rgba(213, 20, 82, 0.4);
+  --brm-shadow-card: 0 4px 20px -2px rgba(15, 10, 14, 0.1);
+
+  /* ==========================================================================
+     Theme Defaults (Light Mode)
+     ========================================================================== */
+  --brm-surface-bg: #ffffff;
+  --brm-surface-card: #faf7f9;
+  --brm-surface-card-hover: #f2ecf1;
+  --brm-border-color: #e5dce3;
+  --brm-border-color-accent: rgba(213, 20, 82, 0.25);
+  --brm-text-primary: #1e121c;
+  --brm-text-secondary: #5c4e5a;
+  --brm-text-muted: #736371;
+  --brm-watermark-opacity: 0.06;
+}
+
+/* ==========================================================================
+   Dark Theme (High-Tech Mode)
+   ========================================================================== */
+[data-theme='dark'],
+.dark {
+  --brm-surface-bg: #0f0a0e;
+  --brm-surface-card: #1a1218;
+  --brm-surface-card-hover: #261b24;
+  --brm-border-color: #382635;
+  --brm-border-color-accent: rgba(213, 20, 82, 0.35);
+  --brm-text-primary: #ffffff;
+  --brm-text-secondary: #a99aa7;
+  --brm-text-muted: #736371;
+  --brm-watermark-opacity: 0.12;
+  --brm-shadow-card: 0 8px 30px -4px rgba(0, 0, 0, 0.5);
+}

@@ -54,6 +54,28 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+async function centralRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${getBaseUrl()}/api/central${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${getToken()}`,
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...(init?.headers || {}),
+    },
+  });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try {
+      const body = await response.json();
+      detail = body.detail?.motivo || body.detail || detail;
+    } catch {
+      undefined;
+    }
+    throw new ApiError(response.status, String(detail));
+  }
+  return (await response.json()) as T;
+}
+
 export type Me = { identity: string; role: string };
 export type User = { identity: string; role: string };
 export type Permission = { role: string; tool_name: string; allowed: boolean };
@@ -79,6 +101,7 @@ export type AuditEvent = {
   decision: string;
   rule_id: string | null;
 };
+export type MarcaCliente = { nome_exibicao: string | null; logo_light: boolean; logo_dark: boolean };
 
 export type SimPerfil = { identity: string; role: string; rotulo: string };
 export type SimParam = { type: string; required: boolean; description: string | null };
@@ -164,4 +187,14 @@ export const api = {
       body: JSON.stringify({ perfil_email, consulta }),
     }),
   simMatriz: () => request<SimMatriz>("/simulador/matriz"),
+  getMarcaCliente: () => centralRequest<MarcaCliente>("/marca"),
+  setNomeMarca: (nome_exibicao: string) =>
+    centralRequest<MarcaCliente>("/marca/nome", { method: "PUT", body: JSON.stringify({ nome_exibicao: nome_exibicao || null }) }),
+  enviarLogoMarca: (variante: "light" | "dark", arquivo: File) => {
+    const form = new FormData();
+    form.append("arquivo", arquivo);
+    return centralRequest<MarcaCliente>(`/marca/logo/${variante}`, { method: "POST", body: form });
+  },
+  removerLogoMarca: (variante: "light" | "dark") =>
+    centralRequest<MarcaCliente>(`/marca/logo/${variante}`, { method: "DELETE" }),
 };
