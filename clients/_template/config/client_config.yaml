@@ -15,4 +15,4 @@ comprovantes_pagamento:
   # EXEMPLO FICTÍCIO: configure os favorecidos aprovados antes de habilitar o fluxo.
   favorecidos_aprovados:
   - Clínica Exemplo Fictícia 00.000.000/0001-00
-  modelo_claude: claude-sonnet-4-5-20250929
+  modelo_leitura: anthropic/claude-haiku-5.5

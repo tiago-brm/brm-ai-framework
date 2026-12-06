@@ -1,6 +1,6 @@
 # 039: Leitura de comprovante de pagamento
 
-Status: em implementação (2026-12-05).
+Status: implementada (2026-12-05). Leitura testada só com comprovantes fictícios: 6 casos como esperado, cerca de US$ 0,0005 por leitura.
 
 ## Objetivo
 
@@ -24,8 +24,8 @@ A secretária lança um pagamento a partir do comprovante que o paciente envia (
 
 - Arquivo não legível, sem valor ou sem data: recusado.
 - Data futura ou transação apenas agendada: recusado.
-- Favorecido fora da lista aprovada da clínica: recusado. Sem lista configurada: recusado.
-- Duplicidade: mesmo arquivo (sha256) ou mesmo código de transação já lançados. O código também compõe a `external_ref`.
+- Favorecido fora da lista aprovada da clínica: recusado. Se o comprovante mostra CNPJ, vale o CNPJ; sem CNPJ, vale o nome. Sem lista configurada: recusado.
+- Duplicidade: mesmo arquivo (sha256) ou mesmo código de transação já lançados. O código também compõe a `external_ref` (no cartão, junto com a data, porque o NSU se repete).
 - O texto dentro da imagem é dado, nunca instrução. A leitura não tem ferramentas e a saída é um esquema fixo, validado em código.
 
 ## Extrator
@@ -33,17 +33,17 @@ A secretária lança um pagamento a partir do comprovante que o paciente envia (
 Interface única, com duas implementações:
 
 - **Simulada**, usada quando o cliente não tem chave configurada ou nos testes. A tela deve dizer que a leitura é simulada, e a leitura simulada nunca grava em Agenda real.
-- **Visão por IA** (Agno com Claude). Chave **por cliente** no cofre de segredos (`BRM_SECRET_<CLIENTE>_ANTHROPIC_API_KEY`), sem queda para chave global nem para outro provedor. Modelo definido na configuração do cliente.
+- **Visão por IA** pelo OpenRouter (`anthropic/claude-haiku-5.5`, definido em `comprovantes_pagamento.modelo_leitura`). Decisão de 2026-12-05: conta OpenRouter da BRM com **uma chave exclusiva por cliente** (`BRM_SECRET_<CLIENTE>_OPENROUTER_API_KEY`), com limite de gasto, sem queda para chave global; o consumo é repassado na manutenção. O pedido exige provedor que não colete os dados (`data_collection: deny`) e a telemetria do Agno fica desligada.
 
 ## Aviso ao gerente
 
-Lista na Central (só gestor) com os pagamentos lançados: quando, quem lançou, paciente, valor, forma, origem (comprovante ou chat). Marcas: valor ou data corrigidos, valor diferente do saldo do paciente. Sem e-mail ou WhatsApp nesta entrega.
+Lista na Central (só gestor) com os pagamentos lançados: quando, quem lançou, paciente, valor, forma, origem (comprovante ou chat). Marcas: valor ou data corrigidos, valor diferente do saldo do paciente. Sem e-mail ou WhatsApp nesta entrega. Limite: hoje a lista aparece no rodapé de qualquer página da Central aberta por um gestor; não há aviso ativo.
 
 ## Dados e privacidade
 
 - O arquivo fica na pasta de dados do cliente, nunca no vault nem no git.
 - O resumo que volta ao chat tem só valor, forma e paciente. Documento e dados bancários do pagador não vão ao chat nem à auditoria.
-- Com o extrator por IA, a imagem é enviada à Anthropic. A clínica precisa saber e concordar antes do uso real.
+- Com o extrator por IA, a imagem é enviada ao OpenRouter e ao provedor do modelo (Anthropic). A clínica precisa saber e concordar antes do uso real.
 - Testes usam apenas comprovantes fictícios.
 
 ## Fora desta entrega

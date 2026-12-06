@@ -10,6 +10,7 @@ from mcp_engine.core.auth import Role, UserProfile, current_user_var, set_curren
 from mcp_engine.core.identidade import Identidade
 from mcp_engine.core.mcp_server import BRMEngine
 from mcp_engine.modules.agenda import MODULE
+from mcp_engine.modules.agenda.comprovante import _favorecido_aprovado
 from mcp_engine.modules.agenda.fake import FakeAgendaProvider
 from mcp_engine.modules.agenda.provider import Cliente
 from tests.test_agenda import ag
@@ -92,3 +93,17 @@ def test_lista_do_gestor_inclui_comprovante_sem_dados_bancarios(engine) -> None:
     engine.acoes.confirmar(SEC, acao, PIN)
     lista = engine.acoes.pagamentos_lancados(GESTOR)
     assert lista[0]["origem"] == "comprovante" and "pagador" not in str(lista)
+
+
+@pytest.mark.parametrize(
+    ("lido", "aceito"),
+    [
+        ("Clínica Teste, CNPJ 00.000.000/0001-00", True),
+        ("CLINICA TESTE", True),
+        ("Clínica Teste 11.111.111/0001-11", False),
+        ("Outra Loja", False),
+    ],
+)
+def test_favorecido_confere_pelo_cnpj_ou_pelo_nome(lido, aceito):
+    aprovados = ("Clínica Teste 00.000.000/0001-00",)
+    assert _favorecido_aprovado(lido, aprovados) is aceito

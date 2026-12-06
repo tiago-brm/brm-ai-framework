@@ -272,7 +272,7 @@ class ComprovantesPagamentoConfig(_StrictModel):
     """Parâmetros aprovados pela gestão para leitura de comprovantes."""
 
     favorecidos_aprovados: tuple[str, ...] = ()
-    modelo_claude: str | None = None
+    modelo_leitura: str | None = None
 
 
 class ClientConfig(_StrictModel):
