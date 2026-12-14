@@ -59,3 +59,31 @@ certificado do Instituto, que exigem um segundo teste antes de produção.
   para telefone conferido, com autorização do responsável; há telefones provisórios e compartilhados.
 - Prazo e regra de cancelamento aceitos pelo município.
 - Regras do Simples a partir de 2027: conferir a situação do Corvo antes de implementar.
+- **Regime tributário do Instituto:** confirmar com o contador que é o Simples Nacional. Fora dele, o
+  Corvo não serve (ver o adendo abaixo).
+
+## Adendo de 2026-12-14: o que foi conferido
+
+**Campo Grande** ([SEFAZ](https://www.campogrande.ms.gov.br/sefaz/reforma-tributaria-do-consumo/)):
+
+- Optantes do Simples: desde a competência 11/2026 emitem **só pelo Emissor Nacional** (Resolução
+  CGSN nº 191/2026). Isso responde, para o Simples, o pré-requisito "emite pelo padrão nacional".
+- Não optantes: emitem pelo emissor próprio do município, que o Corvo não atende. Nesse caso esta
+  spec precisa de outro emissor.
+- Vale a competência da nota, não a data da emissão. Cancelamento e substituição são feitos no
+  ambiente em que a nota foi emitida.
+- O código de tributação nacional e o desdobro municipal estão na
+  [tabela do município](https://nfse.campogrande.ms.gov.br/notafiscal/paginas/portal/index.html#/tabela).
+
+**IBS/CBS no Simples:** a página do município fala em 01/01/2027. A
+[documentação do Corvo](https://github.com/corvo-technology/corvo-nfse/blob/main/docs/fiscal/limitations.md)
+cita o Ato Conjunto RFB/CGIBS nº 7/2026, com parte dos casos em 01/01/2027 e os demais em 01/03/2027,
+e registra as regras do Simples de 2027 como pendentes. Conferir as duas coisas antes de produção.
+
+**Corvo:** repositório criado em 2026-10-12, quase todo o código de uma pessoa, 32 issues abertas.
+Precisa de PostgreSQL, Redis e armazenamento S3. Por isso o módulo `nfse` deve falar com o emissor por
+uma interface pequena, que permita trocá-lo. Antes de usar o SDK Python do Corvo, conferir a licença
+dele; sem isso, chamar a API REST direto.
+
+**Ordem proposta:** esqueleto do módulo com emissor simulado (sem certificado), depois teste de fluxo
+na Produção Restrita com o certificado do prestador. A emissão real continua depois do piloto em uso.
