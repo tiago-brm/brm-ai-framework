@@ -19,7 +19,7 @@ const TOKEN_KEY = "brm.acao.token";
 
 function lerToken(): string {
   try {
-    return sessionStorage.getItem(TOKEN_KEY) || "";
+    return localStorage.getItem(TOKEN_KEY) || "";
   } catch {
     return "";
   }
@@ -27,11 +27,19 @@ function lerToken(): string {
 
 function guardarToken(token: string): void {
   try {
-    if (token) sessionStorage.setItem(TOKEN_KEY, token);
-    else sessionStorage.removeItem(TOKEN_KEY);
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
   } catch {
     // armazenamento indisponível: a sessão vale só nesta aba
   }
+}
+
+function BotaoSair() {
+  return (
+    <button type="button" className="btn btn-secondary mt-4 w-full" onClick={() => { guardarToken(""); window.location.reload(); }}>
+      Sair deste aparelho
+    </button>
+  );
 }
 
 type Falha = { status: number; motivo: string; extra: Record<string, unknown> };
@@ -321,6 +329,7 @@ export function AcaoPage({ acaoId }: { acaoId: string }) {
         {eu && (eu.papel === "admin" || eu.papel === "super_admin") && (
           <a className="btn btn-secondary mt-4 w-full" href="/#/conexoes">Conexões</a>
         )}
+        {token && <BotaoSair />}
       </header>
 
       {erro && (
@@ -666,5 +675,5 @@ export function CentralConexoesPage() {
       </div>
     );
   }
-  return <div className="content-wrapper mx-auto w-full max-w-3xl p-4"><ConexoesPage cliente={conexoesCliente} /></div>;
+  return <div className="content-wrapper mx-auto w-full max-w-3xl p-4"><ConexoesPage cliente={conexoesCliente} /><BotaoSair /></div>;
 }

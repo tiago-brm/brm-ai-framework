@@ -227,3 +227,15 @@ assinada, e tudo que depende de G10 a G15 do Agenda (testado só com provider fa
 pedido **G16**: o JWT do Agenda precisa trazer o papel (hook de token), pois hoje o papel está só em
 `profiles`. A pergunta em aberto 2 foi resolvida provisoriamente com `require_approval` (exceção do
 gestor), configurável para `deny`.
+
+## Adendo de 2026-12-14: o aparelho lembra o código de acesso
+
+A página guardava o código só na aba (`sessionStorage`). Como cada link do chat abre uma aba nova, a
+pessoa colava o código a cada ação. Agora ele fica no aparelho (`localStorage`) até a pessoa tocar em
+**Sair deste aparelho** ou o servidor recusar o código. A confirmação continua pedindo o PIN.
+
+Em computador compartilhado, a pessoa precisa sair ao terminar; aparelho perdido se resolve com
+`scripts/pessoas.py novo-token`.
+
+**Pendente:** entrar com o usuário do Agenda (ou sessão por cookie, com validade), para ninguém
+manusear o código longo.
